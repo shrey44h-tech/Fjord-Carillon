@@ -20,6 +20,12 @@ const bellRipples = [];
 const recentNotes = [];
 let chordBanner = null;
 
+const temperatureState = {
+  celsius: -8,
+  norm: 0.5, // 0 = coldest (contraction), 1 = warmest (expansion)
+  phase: "Contraction",
+};
+
 const chords = [
   { name: "C Major Triad", notes: ["C4", "E4", "G4"], completed: false },
   { name: "A Minor Fifth", notes: ["A4", "C5"], completed: false },
@@ -368,8 +374,15 @@ function update(deltaTime) {
   const dt = Math.min(deltaTime, 0.1);
   elapsedTime += dt;
 
+  // Ambient temperature cycle (-18°C to +4°C)
+  temperatureState.norm = (Math.sin(elapsedTime * ((Math.PI * 2) / 18)) + 1) * 0.5;
+  temperatureState.celsius = Math.round(-18 + temperatureState.norm * 22);
+  temperatureState.phase = temperatureState.norm >= 0.5 ? "Expansion" : "Contraction";
+
+  const floeSpeedScale = 0.65 + 0.7 * temperatureState.norm;
+
   for (const floe of floes) {
-    floe.x += floe.speed * dt;
+    floe.x += floe.speed * floeSpeedScale * dt;
     if (floe.speed > 0 && floe.x - floe.w / 2 > GAME_WIDTH + 40) {
       floe.x = -floe.w / 2 - 40;
     } else if (floe.speed < 0 && floe.x + floe.w / 2 < -40) {
@@ -438,7 +451,8 @@ function updatePlayer(dt) {
 
   // Carry player with the glacier floe they are standing on
   if (player.onGround && player.standingFloe) {
-    player.x += player.standingFloe.speed * dt;
+    const floeSpeedScale = 0.65 + 0.7 * temperatureState.norm;
+    player.x += player.standingFloe.speed * floeSpeedScale * dt;
   }
 
   // Horizontal movement + acoustic gate collision
@@ -459,9 +473,10 @@ function updatePlayer(dt) {
     }
   }
 
-  // Gravity & vertical movement
+  // Gravity & vertical movement (adjusted by temperature cycle)
   const prevBottom = player.y + player.h;
-  player.vy += player.gravity * dt;
+  const tempGravity = player.gravity * (0.92 + 0.16 * temperatureState.norm);
+  player.vy += tempGravity * dt;
   player.y += player.vy * dt;
   player.onGround = false;
   player.standingFloe = null;
@@ -627,17 +642,20 @@ function drawFrozenWater() {
 }
 
 function drawGlacierFloes() {
+  const widthScale = 0.85 + 0.3 * temperatureState.norm;
+
   for (const floe of floes) {
     const bob = Math.sin(elapsedTime * 1.6 + floe.phase) * 2;
-    const x = floe.x - floe.w / 2;
+    const w = floe.w * widthScale;
+    const x = floe.x - w / 2;
     const y = floe.y + bob;
 
     // Submerged ice shadow/facet
     ctx.fillStyle = "#6ca6c4";
     ctx.beginPath();
     ctx.moveTo(x + 6, y + floe.h * 0.45);
-    ctx.lineTo(x + floe.w - 6, y + floe.h * 0.45);
-    ctx.lineTo(x + floe.w - 14, y + floe.h);
+    ctx.lineTo(x + w - 6, y + floe.h * 0.45);
+    ctx.lineTo(x + w - 14, y + floe.h);
     ctx.lineTo(x + 14, y + floe.h);
     ctx.closePath();
     ctx.fill();
@@ -647,9 +665,9 @@ function drawGlacierFloes() {
     ctx.beginPath();
     ctx.moveTo(x, y + floe.h * 0.45);
     ctx.lineTo(x + 12, y);
-    ctx.lineTo(x + floe.w - 14, y + 2);
-    ctx.lineTo(x + floe.w, y + floe.h * 0.45);
-    ctx.lineTo(x + floe.w - 10, y + floe.h * 0.62);
+    ctx.lineTo(x + w - 14, y + 2);
+    ctx.lineTo(x + w, y + floe.h * 0.45);
+    ctx.lineTo(x + w - 10, y + floe.h * 0.62);
     ctx.lineTo(x + 10, y + floe.h * 0.62);
     ctx.closePath();
     ctx.fill();
@@ -856,17 +874,17 @@ function drawHUD() {
   const completedCount = chords.filter((c) => c.completed).length;
 
   ctx.fillStyle = "rgba(13, 22, 34, 0.72)";
-  ctx.fillRect(14, 14, 610, 32);
+  ctx.fillRect(14, 14, 735, 32);
   ctx.strokeStyle = "rgba(125, 226, 255, 0.35)";
   ctx.lineWidth = 1;
-  ctx.strokeRect(14, 14, 610, 32);
+  ctx.strokeRect(14, 14, 735, 32);
 
   ctx.fillStyle = "#e6f2fa";
   ctx.font = "13px system-ui, sans-serif";
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
   ctx.fillText(
-    `Selected: ${noteText}  |  Chords: ${completedCount}/${chords.length}  |  [A/D] Move · [W] Jump · [Q/E] Slide Rig · [Space/Click] Strike`,
+    `Selected: ${noteText}  |  Chords: ${completedCount}/${chords.length}  |  ${temperatureState.celsius}°C (${temperatureState.phase})  |  [A/D] Move · [W] Jump · [Q/E] Slide · [Space/Click] Strike`,
     24,
     30
   );
