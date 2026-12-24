@@ -180,7 +180,7 @@ function drawGlacierFloes() {
   }
 }
 
-function render() {
+function draw() {
   ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
   drawSky();
@@ -190,11 +190,14 @@ function render() {
 }
 
 function gameLoop(timestamp) {
+  if (!lastTime) {
+    lastTime = timestamp;
+  }
   const deltaTime = (timestamp - lastTime) / 1000;
   lastTime = timestamp;
 
   update(deltaTime);
-  render();
+  draw();
 
   requestAnimationFrame(gameLoop);
 }
