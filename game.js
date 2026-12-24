@@ -1149,6 +1149,29 @@ function drawTutorialAlignmentZone() {
   ctx.restore();
 }
 
+function drawTutorialGuide() {
+  if (currentLevel !== "tutorial" || gameState !== "playing") return;
+
+  const aligned = isRigAligned(carillonRigs[0]);
+  const guideText = !aligned
+    ? "Step 1: Slide the Carillon Rig into the glowing zone ([Q/E] or drag)."
+    : "Step 2: Strike tuned bells ([Space] or Click) in order C4 → E4 to unlock the gate! (Watch °C cycles)";
+
+  ctx.save();
+  ctx.fillStyle = "rgba(13, 22, 34, 0.82)";
+  ctx.fillRect(GAME_WIDTH / 2 - 330, 56, 660, 32);
+  ctx.strokeStyle = aligned ? "#ebd07a" : "#7de2ff";
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(GAME_WIDTH / 2 - 330, 56, 660, 32);
+
+  ctx.fillStyle = aligned ? "#fff3c4" : "#e6f7ff";
+  ctx.font = "13px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(guideText, GAME_WIDTH / 2, 72);
+  ctx.restore();
+}
+
 function draw() {
   ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
@@ -1166,6 +1189,7 @@ function draw() {
   drawPlayer();
   drawSnow();
   drawHUD();
+  drawTutorialGuide();
 
   if (hazardFlash > 0) {
     ctx.fillStyle = `rgba(220, 60, 60, ${hazardFlash * 0.35})`;
