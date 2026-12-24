@@ -16,6 +16,8 @@ let draggingRigIndex = null;
 let dragOffsetX = 0;
 let audioCtx = null;
 
+const bellRipples = [];
+
 const keys = {};
 
 const player = {
@@ -140,10 +142,48 @@ function strikeBell(rigIndex, bellIndex) {
   bell.ringTimer = 1.4;
   playBellTone(bell.freq);
 
+  const pos = getBellPosition(rig, bell);
+  bellRipples.push({
+    x: pos.x,
+    y: pos.y,
+    r: bell.size,
+    maxR: 95,
+    alpha: 0.9,
+    color: bell.color,
+    note: bell.note,
+  });
+
   for (const gate of acousticGates) {
     if (gate.requiredNote === bell.note) {
       gate.targetOpen = 1;
     }
+  }
+}
+
+function strikeNearestBell() {
+  const px = player.x + player.w / 2;
+  const py = player.y + player.h / 2;
+  let nearest = null;
+  let minDist = 75;
+
+  for (let rIdx = 0; rIdx < carillonRigs.length; rIdx++) {
+    const rig = carillonRigs[rIdx];
+    for (let bIdx = 0; bIdx < rig.bells.length; bIdx++) {
+      const pos = getBellPosition(rig, rig.bells[bIdx]);
+      const dist = Math.hypot(px - pos.x, py - pos.y);
+      if (dist < minDist) {
+        minDist = dist;
+        nearest = { rIdx, bIdx };
+      }
+    }
+  }
+
+  if (nearest) {
+    selectedRigIndex = nearest.rIdx;
+    selectedBellIndex = nearest.bIdx;
+    strikeBell(nearest.rIdx, nearest.bIdx);
+  } else {
+    strikeBell(selectedRigIndex, selectedBellIndex);
   }
 }
 
@@ -214,7 +254,7 @@ window.addEventListener("keydown", (e) => {
     moveRig(selectedRigIndex, 10);
   } else if (e.key === " " || e.key === "Enter") {
     e.preventDefault();
-    strikeBell(selectedRigIndex, selectedBellIndex);
+    strikeNearestBell();
   } else if (e.key === "Tab") {
     e.preventDefault();
     selectedRigIndex = (selectedRigIndex + 1) % carillonRigs.length;
@@ -330,6 +370,15 @@ function update(deltaTime) {
   for (const gate of acousticGates) {
     if (gate.targetOpen && gate.openProgress < gate.targetOpen) {
       gate.openProgress = Math.min(1, gate.openProgress + dt * 1.8);
+    }
+  }
+
+  for (let i = bellRipples.length - 1; i >= 0; i--) {
+    const ripple = bellRipples[i];
+    ripple.r += 90 * dt;
+    ripple.alpha -= 0.9 * dt;
+    if (ripple.alpha <= 0 || ripple.r >= ripple.maxR) {
+      bellRipples.splice(i, 1);
     }
   }
 
@@ -784,6 +833,24 @@ function drawHUD() {
   ctx.textBaseline = "alphabetic";
 }
 
+function drawBellRipples() {
+  for (const ripple of bellRipples) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, ripple.alpha);
+    ctx.strokeStyle = "#fff3c4";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(ripple.x, ripple.y, ripple.r, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = "#fff3c4";
+    ctx.font = "bold 12px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(ripple.note, ripple.x, ripple.y - ripple.r - 6);
+    ctx.restore();
+  }
+}
+
 function draw() {
   ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
@@ -794,6 +861,7 @@ function draw() {
   drawGlacierFloes();
   drawPlatforms();
   drawCarillonRigs();
+  drawBellRipples();
   drawAcousticGates();
   drawPlayer();
   drawSnow();
