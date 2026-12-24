@@ -289,7 +289,27 @@ function checkChords() {
         if (acousticGates.every((g) => !g.locked)) {
           gameState = "won";
         }
+        return;
       }
+    }
+  }
+
+  // Hint if recent notes do not match any incomplete chord prefix
+  if (recentNotes.length >= 2) {
+    const isPrefixOfAny = chords.some((chord) => {
+      if (chord.completed) return false;
+      if (recentNotes.length > chord.notes.length) return false;
+      return recentNotes.every((n, i) => chord.notes[i] === n);
+    });
+    if (!isPrefixOfAny) {
+      const nextChord = chords.find((c) => !c.completed);
+      if (nextChord) {
+        chordBanner = {
+          text: `Mismatch! Try ${nextChord.notes.join(" → ")}`,
+          timer: 1.8,
+        };
+      }
+      recentNotes.length = 0;
     }
   }
 }
@@ -1057,6 +1077,12 @@ function drawCarillonRigs() {
     ctx.moveTo(leftX - 4, topY + 6);
     ctx.lineTo(rightX + 4, topY + 6);
     ctx.stroke();
+
+    // Interactive drag handle indicator on crossbeam
+    ctx.fillStyle = "#7de2ff";
+    ctx.beginPath();
+    ctx.arc(rig.x, topY + 6, 4, 0, Math.PI * 2);
+    ctx.fill();
 
     // Tuned bells
     for (let bIdx = 0; bIdx < rig.bells.length; bIdx++) {
