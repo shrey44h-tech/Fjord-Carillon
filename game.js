@@ -9,6 +9,10 @@ canvas.height = GAME_HEIGHT;
 
 let lastTime = 0;
 let elapsedTime = 0;
+let selectedRigIndex = 0;
+let selectedBellIndex = 0;
+let hoveredBell = null;
+let audioCtx = null;
 
 const floes = [
   { x: 140, y: 365, w: 110, h: 26, speed: 6, phase: 0.2 },
@@ -61,6 +65,145 @@ const acousticGates = [
   { x: 710, y: 260, w: 22, h: 95, requiredNote: "C5", openProgress: 0 },
 ];
 
+function playBellTone(freq) {
+  if (!audioCtx) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+    audioCtx = new AudioContextClass();
+  }
+  if (audioCtx.state === "suspended") {
+    audioCtx.resume();
+  }
+
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const overtone = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+
+  osc.type = "sine";
+  osc.frequency.setValueAtTime(freq, now);
+
+  overtone.type = "triangle";
+  overtone.frequency.setValueAtTime(freq * 2, now);
+
+  gain.gain.setValueAtTime(0.22, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 1.4);
+
+  osc.connect(gain);
+  overtone.connect(gain);
+  gain.connect(audioCtx.destination);
+
+  osc.start(now);
+  overtone.start(now);
+  osc.stop(now + 1.45);
+  overtone.stop(now + 1.45);
+}
+
+function getBellPosition(rig, bell) {
+  const topY = rig.y - rig.height;
+  return {
+    x: rig.x + bell.offsetX,
+    y: topY + 22 + bell.size * 0.6,
+    r: bell.size + 10,
+  };
+}
+
+function strikeBell(rigIndex, bellIndex) {
+  const rig = carillonRigs[rigIndex];
+  if (!rig) return;
+  const bell = rig.bells[bellIndex];
+  if (!bell) return;
+
+  bell.ringTimer = 1.4;
+  playBellTone(bell.freq);
+
+  for (const gate of acousticGates) {
+    if (gate.requiredNote === bell.note) {
+      gate.targetOpen = 1;
+    }
+  }
+}
+
+function moveSelection(delta) {
+  const flatBells = [];
+  carillonRigs.forEach((rig, rIdx) => {
+    rig.bells.forEach((_, bIdx) => flatBells.push({ rIdx, bIdx }));
+  });
+  const currentIdx = flatBells.findIndex(
+    (item) => item.rIdx === selectedRigIndex && item.bIdx === selectedBellIndex
+  );
+  const nextIdx = (currentIdx + delta + flatBells.length) % flatBells.length;
+  selectedRigIndex = flatBells[nextIdx].rIdx;
+  selectedBellIndex = flatBells[nextIdx].bIdx;
+}
+
+function getCanvasPoint(event) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: ((event.clientX - rect.left) / rect.width) * GAME_WIDTH,
+    y: ((event.clientY - rect.top) / rect.height) * GAME_HEIGHT,
+  };
+}
+
+function findBellAt(x, y) {
+  for (let rIdx = 0; rIdx < carillonRigs.length; rIdx++) {
+    const rig = carillonRigs[rIdx];
+    for (let bIdx = 0; bIdx < rig.bells.length; bIdx++) {
+      const pos = getBellPosition(rig, rig.bells[bIdx]);
+      const dist = Math.hypot(x - pos.x, y - pos.y);
+      if (dist <= pos.r) {
+        return { rIdx, bIdx };
+      }
+    }
+  }
+  return null;
+}
+
+window.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
+    moveSelection(1);
+  } else if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
+    moveSelection(-1);
+  } else if (e.key === " " || e.key === "Enter") {
+    e.preventDefault();
+    strikeBell(selectedRigIndex, selectedBellIndex);
+  } else if (e.key === "Tab") {
+    e.preventDefault();
+    selectedRigIndex = (selectedRigIndex + 1) % carillonRigs.length;
+    selectedBellIndex = 0;
+  } else if (e.key >= "1" && e.key <= "5") {
+    const num = parseInt(e.key, 10) - 1;
+    let count = 0;
+    for (let rIdx = 0; rIdx < carillonRigs.length; rIdx++) {
+      for (let bIdx = 0; bIdx < carillonRigs[rIdx].bells.length; bIdx++) {
+        if (count === num) {
+          selectedRigIndex = rIdx;
+          selectedBellIndex = bIdx;
+          strikeBell(rIdx, bIdx);
+          return;
+        }
+        count++;
+      }
+    }
+  }
+});
+
+canvas.addEventListener("mousemove", (e) => {
+  const pt = getCanvasPoint(e);
+  hoveredBell = findBellAt(pt.x, pt.y);
+  canvas.style.cursor = hoveredBell ? "pointer" : "default";
+});
+
+canvas.addEventListener("mousedown", (e) => {
+  const pt = getCanvasPoint(e);
+  const hit = findBellAt(pt.x, pt.y);
+  if (hit) {
+    selectedRigIndex = hit.rIdx;
+    selectedBellIndex = hit.bIdx;
+    strikeBell(hit.rIdx, hit.bIdx);
+  }
+});
+
 const snowflakes = Array.from({ length: 42 }, () => ({
   x: Math.random() * GAME_WIDTH,
   y: Math.random() * GAME_HEIGHT,
@@ -99,6 +242,12 @@ function update(deltaTime) {
       } else {
         bell.swing = 0;
       }
+    }
+  }
+
+  for (const gate of acousticGates) {
+    if (gate.targetOpen && gate.openProgress < gate.targetOpen) {
+      gate.openProgress = Math.min(1, gate.openProgress + dt * 1.8);
     }
   }
 }
@@ -314,9 +463,23 @@ function drawCarillonRigs() {
     ctx.stroke();
 
     // Tuned bells
-    for (const bell of rig.bells) {
+    for (let bIdx = 0; bIdx < rig.bells.length; bIdx++) {
+      const bell = rig.bells[bIdx];
+      const rIdx = carillonRigs.indexOf(rig);
+      const isSelected = rIdx === selectedRigIndex && bIdx === selectedBellIndex;
+      const isHovered = hoveredBell && hoveredBell.rIdx === rIdx && hoveredBell.bIdx === bIdx;
       const bx = rig.x + bell.offsetX;
       const by = topY + 8;
+
+      if (isSelected || isHovered) {
+        ctx.save();
+        ctx.strokeStyle = isSelected ? "#7de2ff" : "rgba(255, 255, 255, 0.5)";
+        ctx.lineWidth = isSelected ? 2 : 1.5;
+        ctx.beginPath();
+        ctx.arc(bx, by + 14 + bell.size * 0.6, bell.size + 8, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
 
       ctx.save();
       ctx.translate(bx, by);
@@ -396,6 +559,28 @@ function drawSnow() {
   }
 }
 
+function drawHUD() {
+  const selectedBell = carillonRigs[selectedRigIndex]?.bells[selectedBellIndex];
+  const noteText = selectedBell ? selectedBell.note : "-";
+
+  ctx.fillStyle = "rgba(13, 22, 34, 0.72)";
+  ctx.fillRect(14, 14, 420, 32);
+  ctx.strokeStyle = "rgba(125, 226, 255, 0.35)";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(14, 14, 420, 32);
+
+  ctx.fillStyle = "#e6f2fa";
+  ctx.font = "13px system-ui, sans-serif";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillText(
+    `Selected: ${noteText}  |  [A/D] Select  ·  [Space] Strike  ·  [1-5] Quick Play  ·  Click Bell`,
+    24,
+    30
+  );
+  ctx.textBaseline = "alphabetic";
+}
+
 function draw() {
   ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
@@ -408,6 +593,7 @@ function draw() {
   drawCarillonRigs();
   drawAcousticGates();
   drawSnow();
+  drawHUD();
 }
 
 function gameLoop(timestamp) {
