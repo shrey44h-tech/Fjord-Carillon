@@ -26,7 +26,10 @@ let noteDecayTimer = 0;
 let transitionAlpha = 0;
 let gameState = "menu"; // "menu" | "playing" | "paused" | "won" | "lost"
 let lives = 3;
-let currentLevel = "tutorial"; // "tutorial" | "fjord"
+let currentLevel = "tutorial";
+let levelTime = 0;
+let attempts = 0;
+let failures = 0; // "tutorial" | "fjord"
 
 const temperatureState = {
   celsius: -8,
@@ -406,6 +409,8 @@ function loadLevel(levelName) {
   currentLevel = levelName;
   gameState = "playing";
   transitionAlpha = 1.0;
+  levelTime = 0;
+  attempts += 1;
   lives = 3;
   hazardFlash = 0;
   chordBanner = null;
@@ -608,6 +613,7 @@ function update(deltaTime) {
 
   const dt = Math.min(deltaTime, 0.1);
   elapsedTime += dt;
+  levelTime += dt;
 
   // Ambient temperature cycle (-18°C to +4°C), balanced per level
   const cyclePeriod = currentLevel === "finale" ? 14 : 20;
@@ -859,6 +865,7 @@ function triggerHazardRespawn() {
   lives -= 1;
   if (lives <= 0) {
     lives = 0;
+    failures += 1;
     gameState = "lost";
     return;
   }
@@ -1435,21 +1442,32 @@ function drawStateOverlay() {
   );
 
   ctx.fillStyle = "#e6f2fa";
-  ctx.font = "16px system-ui, sans-serif";
+  ctx.font = "14px system-ui, sans-serif";
+  const completedNames = chords.filter((c) => c.completed).map((c) => c.name).join(", ") || "None";
+  ctx.fillText(
+    `Time: ${levelTime.toFixed(1)}s  |  Attempts: ${attempts}  |  Failures: ${failures}`,
+    GAME_WIDTH / 2,
+    GAME_HEIGHT / 2 + 12
+  );
+  ctx.fillStyle = "#bae6fd";
+  ctx.fillText(`Chords: ${completedNames}`, GAME_WIDTH / 2, GAME_HEIGHT / 2 + 36);
+
+  ctx.fillStyle = "#e6f2fa";
+  ctx.font = "15px system-ui, sans-serif";
   if (isWin && currentLevel === "tutorial") {
     ctx.fillText(
       "Tutorial Complete! Press [Enter] for Fjord Channel  ·  [R] Replay",
       GAME_WIDTH / 2,
-      GAME_HEIGHT / 2 + 24
+      GAME_HEIGHT / 2 + 68
     );
   } else if (isWin && currentLevel === "fjord") {
     ctx.fillText(
       "Fjord Cleared! Press [Enter] for High-Pressure Finale  ·  [R] Replay",
       GAME_WIDTH / 2,
-      GAME_HEIGHT / 2 + 24
+      GAME_HEIGHT / 2 + 68
     );
   } else {
-    ctx.fillText("Press [R] to Restart", GAME_WIDTH / 2, GAME_HEIGHT / 2 + 24);
+    ctx.fillText("Press [R] to Restart  ·  [M] Main Menu", GAME_WIDTH / 2, GAME_HEIGHT / 2 + 68);
   }
   ctx.textBaseline = "alphabetic";
 }
