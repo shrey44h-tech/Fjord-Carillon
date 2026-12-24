@@ -627,8 +627,10 @@ function update(deltaTime) {
 
   for (const floe of floes) {
     floe.x += floe.speed * floeSpeedScale * dt;
+    const targetDepress = player.onGround && player.standingFloe === floe ? 5 : 0;
+    floe.depress = (floe.depress || 0) + (targetDepress - (floe.depress || 0)) * Math.min(1, dt * 10);
     floe.currentW = floe.w * floeWidthScale;
-    floe.currentY = floe.y + Math.sin(elapsedTime * 1.6 + floe.phase) * 2;
+    floe.currentY = floe.y + Math.sin(elapsedTime * 1.6 + floe.phase) * 2 + floe.depress;
     if (floe.speed > 0 && floe.x - floe.currentW / 2 > GAME_WIDTH + 40) {
       floe.x = -floe.currentW / 2 - 40;
     } else if (floe.speed < 0 && floe.x + floe.currentW / 2 < -40) {
