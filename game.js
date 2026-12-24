@@ -23,6 +23,7 @@ let chordBanner = null;
 let hazardFlash = 0;
 let gameState = "playing"; // "playing" | "won" | "lost"
 let lives = 3;
+let currentLevel = "tutorial"; // "tutorial" | "fjord"
 
 const temperatureState = {
   celsius: -8,
@@ -31,6 +32,7 @@ const temperatureState = {
 };
 
 const chords = [
+  { name: "Tutorial Duet", notes: ["C4", "E4"], completed: false },
   { name: "C Major Triad", notes: ["C4", "E4", "G4"], completed: false },
   { name: "A Minor Fifth", notes: ["A4", "C5"], completed: false },
   { name: "Fjord Resonance", notes: ["C4", "E4", "G4", "A4", "C5"], completed: false },
@@ -186,6 +188,10 @@ function checkChords() {
       const slice = recentNotes.slice(recentNotes.length - len);
       const matched = chord.notes.every((note, idx) => slice[idx] === note);
       if (matched) {
+        if (currentLevel === "tutorial" && chord.name === "Tutorial Duet" && !isRigAligned(carillonRigs[0])) {
+          chordBanner = { text: "Align the Carillon Rig into the glowing zone first!", timer: 2.0 };
+          return;
+        }
         chord.completed = true;
         chordBanner = { text: `Harmonic Chord: ${chord.name}!`, timer: 2.5 };
 
@@ -285,7 +291,14 @@ function findRigFrameAt(x, y) {
   return null;
 }
 
-function resetGame() {
+const tutorialAlignmentZone = { minX: 280, maxX: 330, y: 410 };
+
+function isRigAligned(rig) {
+  return rig.x >= tutorialAlignmentZone.minX && rig.x <= tutorialAlignmentZone.maxX;
+}
+
+function loadLevel(levelName) {
+  currentLevel = levelName;
   gameState = "playing";
   lives = 3;
   hazardFlash = 0;
@@ -301,14 +314,40 @@ function resetGame() {
   player.onGround = false;
   player.standingFloe = null;
 
-  for (const chord of chords) {
-    chord.completed = false;
+  if (levelName === "tutorial") {
+    carillonRigs[0].x = 210;
+    carillonRigs[0].minX = 160;
+    carillonRigs[0].maxX = 340;
+    chords.forEach((c) => {
+      c.completed = c.name !== "Tutorial Duet";
+    });
+    acousticGates[0].locked = true;
+    acousticGates[0].openProgress = 0;
+    acousticGates[0].targetOpen = 0;
+    acousticGates[0].requiredChord = "Tutorial Duet";
+    acousticGates[1].locked = false;
+    acousticGates[1].openProgress = 1;
+    acousticGates[1].targetOpen = 1;
+  } else {
+    carillonRigs[0].x = 165;
+    carillonRigs[0].minX = 132;
+    carillonRigs[0].maxX = 200;
+    chords.forEach((c) => {
+      c.completed = false;
+    });
+    acousticGates[0].locked = true;
+    acousticGates[0].openProgress = 0;
+    acousticGates[0].targetOpen = 0;
+    acousticGates[0].requiredChord = "C Major Triad";
+    acousticGates[1].locked = true;
+    acousticGates[1].openProgress = 0;
+    acousticGates[1].targetOpen = 0;
+    acousticGates[1].requiredChord = "A Minor Fifth";
   }
-  for (const gate of acousticGates) {
-    gate.locked = true;
-    gate.openProgress = 0;
-    gate.targetOpen = 0;
-  }
+}
+
+function resetGame() {
+  loadLevel(currentLevel);
 }
 
 window.addEventListener("keydown", (e) => {
@@ -316,6 +355,10 @@ window.addEventListener("keydown", (e) => {
 
   if ((e.key === "r" || e.key === "R") && gameState !== "playing") {
     resetGame();
+    return;
+  }
+  if ((e.key === "Enter" || e.key === "n" || e.key === "N") && gameState === "won" && currentLevel === "tutorial") {
+    loadLevel("fjord");
     return;
   }
   if (gameState !== "playing") return;
@@ -478,25 +521,27 @@ function update(deltaTime) {
     hazardFlash = Math.max(0, hazardFlash - dt * 2.5);
   }
 
-  // Move icebergs and trigger calving
-  for (const berg of icebergs) {
-    berg.x += berg.speed * floeSpeedScale * dt;
-    if (berg.speed > 0 && berg.x - berg.w / 2 > GAME_WIDTH + 50) {
-      berg.x = -berg.w / 2 - 50;
-    } else if (berg.speed < 0 && berg.x + berg.w / 2 < -50) {
-      berg.x = GAME_WIDTH + berg.w / 2 + 50;
-    }
+  // Move icebergs and trigger calving (disabled in controlled tutorial room)
+  if (currentLevel !== "tutorial") {
+    for (const berg of icebergs) {
+      berg.x += berg.speed * floeSpeedScale * dt;
+      if (berg.speed > 0 && berg.x - berg.w / 2 > GAME_WIDTH + 50) {
+        berg.x = -berg.w / 2 - 50;
+      } else if (berg.speed < 0 && berg.x + berg.w / 2 < -50) {
+        berg.x = GAME_WIDTH + berg.w / 2 + 50;
+      }
 
-    berg.calveTimer -= dt * (0.7 + 0.6 * temperatureState.norm);
-    if (berg.calveTimer <= 0) {
-      berg.calveTimer = 6 + Math.random() * 5;
-      calvingShards.push({
-        x: berg.x + (Math.random() - 0.5) * berg.w * 0.5,
-        y: berg.y - berg.h * 0.35,
-        vx: (Math.random() - 0.5) * 45,
-        vy: 30,
-        size: 7 + Math.random() * 5,
-      });
+      berg.calveTimer -= dt * (0.7 + 0.6 * temperatureState.norm);
+      if (berg.calveTimer <= 0) {
+        berg.calveTimer = 6 + Math.random() * 5;
+        calvingShards.push({
+          x: berg.x + (Math.random() - 0.5) * berg.w * 0.5,
+          y: berg.y - berg.h * 0.35,
+          vx: (Math.random() - 0.5) * 45,
+          vy: 30,
+          size: 7 + Math.random() * 5,
+        });
+      }
     }
   }
 
@@ -1069,8 +1114,39 @@ function drawStateOverlay() {
 
   ctx.fillStyle = "#e6f2fa";
   ctx.font = "16px system-ui, sans-serif";
-  ctx.fillText("Press [R] to Restart", GAME_WIDTH / 2, GAME_HEIGHT / 2 + 24);
+  if (isWin && currentLevel === "tutorial") {
+    ctx.fillText(
+      "Tutorial Complete! Press [Enter] for Fjord Channel  ·  [R] Replay",
+      GAME_WIDTH / 2,
+      GAME_HEIGHT / 2 + 24
+    );
+  } else {
+    ctx.fillText("Press [R] to Restart", GAME_WIDTH / 2, GAME_HEIGHT / 2 + 24);
+  }
   ctx.textBaseline = "alphabetic";
+}
+
+function drawTutorialAlignmentZone() {
+  if (currentLevel !== "tutorial") return;
+  const aligned = isRigAligned(carillonRigs[0]);
+  const w = tutorialAlignmentZone.maxX - tutorialAlignmentZone.minX;
+
+  ctx.save();
+  ctx.fillStyle = aligned ? "rgba(235, 208, 122, 0.25)" : "rgba(125, 226, 255, 0.18)";
+  ctx.fillRect(tutorialAlignmentZone.minX, tutorialAlignmentZone.y - 6, w, 10);
+  ctx.strokeStyle = aligned ? "#ebd07a" : "#7de2ff";
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(tutorialAlignmentZone.minX, tutorialAlignmentZone.y - 6, w, 10);
+
+  ctx.fillStyle = aligned ? "#fff3c4" : "#bae6fd";
+  ctx.font = "bold 11px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(
+    aligned ? "Aligned! Play C4 → E4" : "Slide Rig Here [Q/E]",
+    tutorialAlignmentZone.minX + w / 2,
+    tutorialAlignmentZone.y - 12
+  );
+  ctx.restore();
 }
 
 function draw() {
@@ -1082,6 +1158,7 @@ function draw() {
   drawFrozenWater();
   drawGlacierFloes();
   drawPlatforms();
+  drawTutorialAlignmentZone();
   drawCarillonRigs();
   drawBellRipples();
   drawAcousticGates();
@@ -1108,7 +1185,9 @@ function gameLoop(timestamp) {
   update(deltaTime);
   draw();
 
-  requestAnimationFrame(gameLoop);
+  loadLevel("tutorial");
+requestAnimationFrame(gameLoop);
 }
 
+loadLevel("tutorial");
 requestAnimationFrame(gameLoop);
