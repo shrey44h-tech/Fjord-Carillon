@@ -69,9 +69,9 @@ const floes = [
 ];
 
 const icebergs = [
-  { x: 350, y: 306, w: 68, h: 58, speed: 5.5, calveTimer: 4.5 },
-  { x: 595, y: 308, w: 84, h: 72, speed: -4.5, calveTimer: 7.0 },
-  { x: 480, y: 302, w: 46, h: 38, speed: 3.5, calveTimer: 9.0 },
+  { x: 350, y: 306, w: 68, h: 58, speed: 5.5, calveTimer: 5.5 },
+  { x: 595, y: 308, w: 84, h: 72, speed: -4.5, calveTimer: 8.0 },
+  { x: 480, y: 302, w: 46, h: 38, speed: 3.5, calveTimer: 10.5 },
 ];
 
 const platforms = [
@@ -249,7 +249,7 @@ function strikeBell(rigIndex, bellIndex) {
   if (recentNotes.length > 5) {
     recentNotes.shift();
   }
-  noteDecayTimer = currentLevel === "finale" ? 4.0 : 8.0;
+  noteDecayTimer = currentLevel === "finale" ? 5.5 : 10.0;
   checkChords();
 }
 
@@ -609,8 +609,8 @@ function update(deltaTime) {
   const dt = Math.min(deltaTime, 0.1);
   elapsedTime += dt;
 
-  // Ambient temperature cycle (-18°C to +4°C), faster in finale
-  const cyclePeriod = currentLevel === "finale" ? 10 : 18;
+  // Ambient temperature cycle (-18°C to +4°C), balanced per level
+  const cyclePeriod = currentLevel === "finale" ? 14 : 20;
   temperatureState.norm = (Math.sin(elapsedTime * ((Math.PI * 2) / cyclePeriod)) + 1) * 0.5;
   temperatureState.celsius = Math.round(-18 + temperatureState.norm * 22);
   temperatureState.phase = temperatureState.norm >= 0.5 ? "Expansion" : "Contraction";
@@ -711,7 +711,7 @@ function update(deltaTime) {
   // Update calving ice shards
   for (let i = calvingShards.length - 1; i >= 0; i--) {
     const shard = calvingShards[i];
-    shard.vy += 320 * dt;
+    shard.vy += 240 * dt;
     shard.x += shard.vx * dt;
     shard.y += shard.vy * dt;
     if (shard.y > GAME_HEIGHT + 20) {
