@@ -545,13 +545,16 @@ function update(deltaTime) {
   }
 
   const floeSpeedScale = 0.65 + 0.7 * temperatureState.norm;
+  const floeWidthScale = 0.85 + 0.3 * temperatureState.norm;
 
   for (const floe of floes) {
     floe.x += floe.speed * floeSpeedScale * dt;
-    if (floe.speed > 0 && floe.x - floe.w / 2 > GAME_WIDTH + 40) {
-      floe.x = -floe.w / 2 - 40;
-    } else if (floe.speed < 0 && floe.x + floe.w / 2 < -40) {
-      floe.x = GAME_WIDTH + floe.w / 2 + 40;
+    floe.currentW = floe.w * floeWidthScale;
+    floe.currentY = floe.y + Math.sin(elapsedTime * 1.6 + floe.phase) * 2;
+    if (floe.speed > 0 && floe.x - floe.currentW / 2 > GAME_WIDTH + 40) {
+      floe.x = -floe.currentW / 2 - 40;
+    } else if (floe.speed < 0 && floe.x + floe.currentW / 2 < -40) {
+      floe.x = GAME_WIDTH + floe.currentW / 2 + 40;
     }
   }
 
@@ -654,6 +657,7 @@ function update(deltaTime) {
 function updatePlayer(dt) {
   const moveLeft = keys["ArrowLeft"] || keys["a"] || keys["A"];
   const moveRight = keys["ArrowRight"] || keys["d"] || keys["D"];
+  const iceFriction = temperatureState.norm >= 0.5 ? 0.88 : 0.82;
 
   if (moveLeft && !moveRight) {
     player.vx = -player.speed;
@@ -662,7 +666,8 @@ function updatePlayer(dt) {
     player.vx = player.speed;
     player.facing = 1;
   } else {
-    player.vx = 0;
+    player.vx *= iceFriction;
+    if (Math.abs(player.vx) < 4) player.vx = 0;
   }
 
   // Carry player with the glacier floe they are standing on
@@ -689,10 +694,10 @@ function updatePlayer(dt) {
     }
   }
 
-  // Gravity & vertical movement (adjusted by temperature cycle)
+  // Gravity & vertical movement (adjusted by temperature cycle, capped to prevent tunneling)
   const prevBottom = player.y + player.h;
   const tempGravity = player.gravity * (0.92 + 0.16 * temperatureState.norm);
-  player.vy += tempGravity * dt;
+  player.vy = Math.min(520, player.vy + tempGravity * dt);
   player.y += player.vy * dt;
   player.onGround = false;
   player.standingFloe = null;
@@ -710,14 +715,14 @@ function updatePlayer(dt) {
     }
   }
 
-  // Landing on drifting glacier floes
+  // Landing on drifting glacier floes (using synced currentY & currentW)
   if (!player.onGround && player.vy >= 0) {
     for (const floe of floes) {
-      const bob = Math.sin(elapsedTime * 1.6 + floe.phase) * 2;
-      const floeTop = floe.y + bob;
-      const floeLeft = floe.x - floe.w / 2;
-      const floeRight = floe.x + floe.w / 2;
-      const withinX = player.x + player.w > floeLeft + 6 && player.x < floeRight - 6;
+      const floeTop = floe.currentY ?? floe.y;
+      const halfW = (floe.currentW ?? floe.w) / 2;
+      const floeLeft = floe.x - halfW;
+      const floeRight = floe.x + halfW;
+      const withinX = player.x + player.w > floeLeft + 4 && player.x < floeRight - 4;
 
       if (withinX && prevBottom <= floeTop + 8 && player.y + player.h >= floeTop) {
         player.y = floeTop - player.h;
