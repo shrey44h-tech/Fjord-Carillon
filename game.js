@@ -975,25 +975,46 @@ function drawGlacierFloes() {
 
 function drawIcebergs() {
   for (const berg of icebergs) {
+    const floatY = berg.y + Math.sin(elapsedTime * 1.1 + berg.x * 0.02) * 2.5;
+    const isWarning = currentLevel !== "tutorial" && berg.calveTimer < 1.2;
+
     // Lit left facet
     ctx.fillStyle = "#d9effa";
     ctx.beginPath();
-    ctx.moveTo(berg.x - berg.w * 0.5, berg.y);
-    ctx.lineTo(berg.x - berg.w * 0.12, berg.y - berg.h);
-    ctx.lineTo(berg.x + berg.w * 0.08, berg.y - berg.h * 0.65);
-    ctx.lineTo(berg.x, berg.y);
+    ctx.moveTo(berg.x - berg.w * 0.5, floatY);
+    ctx.lineTo(berg.x - berg.w * 0.12, floatY - berg.h);
+    ctx.lineTo(berg.x + berg.w * 0.08, floatY - berg.h * 0.65);
+    ctx.lineTo(berg.x, floatY);
     ctx.closePath();
     ctx.fill();
 
     // Shaded right facet
     ctx.fillStyle = "#7cb0cc";
     ctx.beginPath();
-    ctx.moveTo(berg.x, berg.y);
-    ctx.lineTo(berg.x + berg.w * 0.08, berg.y - berg.h * 0.65);
-    ctx.lineTo(berg.x + berg.w * 0.28, berg.y - berg.h * 0.82);
-    ctx.lineTo(berg.x + berg.w * 0.5, berg.y);
+    ctx.moveTo(berg.x, floatY);
+    ctx.lineTo(berg.x + berg.w * 0.08, floatY - berg.h * 0.65);
+    ctx.lineTo(berg.x + berg.w * 0.28, floatY - berg.h * 0.82);
+    ctx.lineTo(berg.x + berg.w * 0.5, floatY);
     ctx.closePath();
     ctx.fill();
+
+    // Pre-calving warning indicator
+    if (isWarning) {
+      const pulse = 0.5 + Math.sin(elapsedTime * 16) * 0.5;
+      ctx.save();
+      ctx.strokeStyle = `rgba(255, 107, 107, ${0.5 + pulse * 0.5})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(berg.x - 4, floatY - berg.h * 0.6);
+      ctx.lineTo(berg.x + 6, floatY - berg.h * 0.2);
+      ctx.stroke();
+
+      ctx.fillStyle = "#ffb3b3";
+      ctx.font = "bold 14px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("!", berg.x, floatY - berg.h - 8);
+      ctx.restore();
+    }
   }
 }
 
