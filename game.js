@@ -16,6 +16,23 @@ let draggingRigIndex = null;
 let dragOffsetX = 0;
 let audioCtx = null;
 
+const keys = {};
+
+const player = {
+  x: 110,
+  y: 378,
+  w: 22,
+  h: 32,
+  vx: 0,
+  vy: 0,
+  speed: 190,
+  jumpForce: -380,
+  gravity: 920,
+  onGround: false,
+  facing: 1,
+  standingFloe: null,
+};
+
 const floes = [
   { x: 140, y: 365, w: 110, h: 26, speed: 6, phase: 0.2 },
   { x: 700, y: 345, w: 130, h: 30, speed: -5, phase: 1.4 },
@@ -185,10 +202,12 @@ function findRigFrameAt(x, y) {
 }
 
 window.addEventListener("keydown", (e) => {
-  if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
-    moveSelection(1);
-  } else if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
-    moveSelection(-1);
+  keys[e.key] = true;
+
+  if ((e.key === "ArrowUp" || e.key === "w" || e.key === "W") && player.onGround) {
+    player.vy = player.jumpForce;
+    player.onGround = false;
+    player.standingFloe = null;
   } else if (e.key === "q" || e.key === "Q") {
     moveRig(selectedRigIndex, -10);
   } else if (e.key === "e" || e.key === "E") {
@@ -263,6 +282,10 @@ window.addEventListener("mouseup", () => {
   }
 });
 
+window.addEventListener("keyup", (e) => {
+  keys[e.key] = false;
+});
+
 const snowflakes = Array.from({ length: 42 }, () => ({
   x: Math.random() * GAME_WIDTH,
   y: Math.random() * GAME_HEIGHT,
@@ -308,6 +331,95 @@ function update(deltaTime) {
     if (gate.targetOpen && gate.openProgress < gate.targetOpen) {
       gate.openProgress = Math.min(1, gate.openProgress + dt * 1.8);
     }
+  }
+
+  updatePlayer(dt);
+}
+
+function updatePlayer(dt) {
+  const moveLeft = keys["ArrowLeft"] || keys["a"] || keys["A"];
+  const moveRight = keys["ArrowRight"] || keys["d"] || keys["D"];
+
+  if (moveLeft && !moveRight) {
+    player.vx = -player.speed;
+    player.facing = -1;
+  } else if (moveRight && !moveLeft) {
+    player.vx = player.speed;
+    player.facing = 1;
+  } else {
+    player.vx = 0;
+  }
+
+  // Carry player with the glacier floe they are standing on
+  if (player.onGround && player.standingFloe) {
+    player.x += player.standingFloe.speed * dt;
+  }
+
+  // Horizontal movement + acoustic gate collision
+  player.x += player.vx * dt;
+  player.x = Math.max(0, Math.min(GAME_WIDTH - player.w, player.x));
+
+  for (const gate of acousticGates) {
+    if (gate.openProgress < 0.7) {
+      const overlapsY = player.y + player.h > gate.y && player.y < gate.y + gate.h;
+      const overlapsX = player.x + player.w > gate.x && player.x < gate.x + gate.w;
+      if (overlapsX && overlapsY) {
+        if (player.vx > 0) {
+          player.x = gate.x - player.w;
+        } else if (player.vx < 0) {
+          player.x = gate.x + gate.w;
+        }
+      }
+    }
+  }
+
+  // Gravity & vertical movement
+  const prevBottom = player.y + player.h;
+  player.vy += player.gravity * dt;
+  player.y += player.vy * dt;
+  player.onGround = false;
+  player.standingFloe = null;
+
+  // Landing on glacier platforms
+  if (player.vy >= 0) {
+    for (const p of platforms) {
+      const withinX = player.x + player.w > p.x + 4 && player.x < p.x + p.w - 4;
+      if (withinX && prevBottom <= p.y + 6 && player.y + player.h >= p.y) {
+        player.y = p.y - player.h;
+        player.vy = 0;
+        player.onGround = true;
+        break;
+      }
+    }
+  }
+
+  // Landing on drifting glacier floes
+  if (!player.onGround && player.vy >= 0) {
+    for (const floe of floes) {
+      const bob = Math.sin(elapsedTime * 1.6 + floe.phase) * 2;
+      const floeTop = floe.y + bob;
+      const floeLeft = floe.x - floe.w / 2;
+      const floeRight = floe.x + floe.w / 2;
+      const withinX = player.x + player.w > floeLeft + 6 && player.x < floeRight - 6;
+
+      if (withinX && prevBottom <= floeTop + 8 && player.y + player.h >= floeTop) {
+        player.y = floeTop - player.h;
+        player.vy = 0;
+        player.onGround = true;
+        player.standingFloe = floe;
+        break;
+      }
+    }
+  }
+
+  // Respawn if fallen into the frozen water
+  if (player.y > GAME_HEIGHT + 20) {
+    player.x = 110;
+    player.y = 378;
+    player.vx = 0;
+    player.vy = 0;
+    player.onGround = false;
+    player.standingFloe = null;
   }
 }
 
@@ -618,6 +730,38 @@ function drawSnow() {
   }
 }
 
+function drawPlayer() {
+  const cx = player.x + player.w / 2;
+
+  // Cloak / body
+  ctx.fillStyle = "#1f3a52";
+  ctx.beginPath();
+  ctx.moveTo(cx - 10, player.y + player.h);
+  ctx.lineTo(cx - 7, player.y + 10);
+  ctx.lineTo(cx + 7, player.y + 10);
+  ctx.lineTo(cx + 10, player.y + player.h);
+  ctx.closePath();
+  ctx.fill();
+
+  // Scarf
+  ctx.fillStyle = "#d96b43";
+  ctx.fillRect(cx - 7, player.y + 10, 14, 4);
+
+  // Hood / head
+  ctx.fillStyle = "#e8d5c4";
+  ctx.beginPath();
+  ctx.arc(cx, player.y + 6, 6, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Bell-ringer mallet in facing direction
+  ctx.strokeStyle = "#d4a84f";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(cx + player.facing * 5, player.y + 18);
+  ctx.lineTo(cx + player.facing * 14, player.y + 13);
+  ctx.stroke();
+}
+
 function drawHUD() {
   const selectedBell = carillonRigs[selectedRigIndex]?.bells[selectedBellIndex];
   const noteText = selectedBell ? selectedBell.note : "-";
@@ -633,7 +777,7 @@ function drawHUD() {
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
   ctx.fillText(
-    `Selected: ${noteText}  |  [A/D] Select  ·  [Q/E] Slide Rig  ·  [Space] Strike  ·  Click Bell`,
+    `Selected: ${noteText}  |  [A/D] Move · [W] Jump · [Q/E] Slide Rig · [Space/Click] Strike Bell`,
     24,
     30
   );
@@ -651,6 +795,7 @@ function draw() {
   drawPlatforms();
   drawCarillonRigs();
   drawAcousticGates();
+  drawPlayer();
   drawSnow();
   drawHUD();
 }
