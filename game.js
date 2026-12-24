@@ -1168,6 +1168,33 @@ function drawPlayer() {
   ctx.stroke();
 }
 
+function drawTemperatureEffects() {
+  if (temperatureState.norm < 0.45) {
+    // Frost vignette during contraction phase
+    const frostAlpha = (0.45 - temperatureState.norm) * 0.45;
+    ctx.save();
+    ctx.strokeStyle = `rgba(186, 230, 253, ${frostAlpha})`;
+    ctx.lineWidth = 14;
+    ctx.strokeRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    ctx.restore();
+  } else if (temperatureState.norm > 0.55) {
+    // Subtle meltwater shimmer on floes during expansion phase
+    const meltAlpha = (temperatureState.norm - 0.55) * 0.6;
+    ctx.save();
+    ctx.strokeStyle = `rgba(255, 243, 196, ${meltAlpha})`;
+    ctx.lineWidth = 1.5;
+    for (const floe of floes) {
+      const w = floe.currentW ?? floe.w;
+      const y = floe.currentY ?? floe.y;
+      ctx.beginPath();
+      ctx.moveTo(floe.x - w * 0.35, y + floe.h * 0.68);
+      ctx.lineTo(floe.x + w * 0.35, y + floe.h * 0.68);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
 function drawHUD() {
   const selectedBell = carillonRigs[selectedRigIndex]?.bells[selectedBellIndex];
   const noteText = selectedBell ? `${selectedBell.note} (${Math.round(selectedBell.freq)}Hz)` : "-";
@@ -1199,6 +1226,22 @@ function drawHUD() {
     24,
     43
   );
+
+  // Temperature transition bar (Contraction -> Expansion)
+  const barX = GAME_WIDTH - 160;
+  const barY = 24;
+  const barW = 128;
+  const barH = 8;
+  const tempGrad = ctx.createLinearGradient(barX, 0, barX + barW, 0);
+  tempGrad.addColorStop(0, "#7de2ff");
+  tempGrad.addColorStop(1, "#ebd07a");
+  ctx.fillStyle = "rgba(255, 255, 255, 0.15)";
+  ctx.fillRect(barX, barY, barW, barH);
+  ctx.fillStyle = tempGrad;
+  ctx.fillRect(barX, barY, barW * temperatureState.norm, barH);
+  ctx.strokeStyle = "rgba(230, 242, 250, 0.5)";
+  ctx.strokeRect(barX, barY, barW, barH);
+
   ctx.textBaseline = "alphabetic";
 
   if (chordBanner) {
@@ -1361,6 +1404,7 @@ function draw() {
   drawImpactParticles();
   drawPlayer();
   drawSnow();
+  drawTemperatureEffects();
   drawHUD();
   drawTutorialGuide();
 
