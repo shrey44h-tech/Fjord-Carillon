@@ -35,6 +35,7 @@ const chords = [
   { name: "Tutorial Duet", notes: ["C4", "E4"], completed: false },
   { name: "C Major Triad", notes: ["C4", "E4", "G4"], completed: false },
   { name: "A Minor Fifth", notes: ["A4", "C5"], completed: false },
+  { name: "Fjord Arpeggio", notes: ["A4", "C5", "D5", "G5"], completed: false },
   { name: "Fjord Resonance", notes: ["C4", "E4", "G4", "A4", "C5"], completed: false },
 ];
 
@@ -101,6 +102,19 @@ const carillonRigs = [
     bells: [
       { note: "A4", freq: 440.0, offsetX: -24, size: 13, color: "#d4a84f", swing: 0, ringTimer: 0 },
       { note: "C5", freq: 523.25, offsetX: 24, size: 11, color: "#ebd07a", swing: 0, ringTimer: 0 },
+    ],
+  },
+  {
+    x: 815,
+    y: 355,
+    minX: 775,
+    maxX: 855,
+    width: 96,
+    height: 84,
+    finaleOnly: true,
+    bells: [
+      { note: "D5", freq: 587.33, offsetX: -24, size: 11, color: "#e0b963", swing: 0, ringTimer: 0 },
+      { note: "G5", freq: 783.99, offsetX: 24, size: 10, color: "#fff3c4", swing: 0, ringTimer: 0 },
     ],
   },
 ];
@@ -343,6 +357,21 @@ function loadLevel(levelName) {
     acousticGates[1].openProgress = 0;
     acousticGates[1].targetOpen = 0;
     acousticGates[1].requiredChord = "A Minor Fifth";
+  } else if (levelName === "finale") {
+    carillonRigs[0].x = 165;
+    carillonRigs[0].minX = 132;
+    carillonRigs[0].maxX = 200;
+    chords.forEach((c) => {
+      c.completed = c.name === "Tutorial Duet";
+    });
+    acousticGates[0].locked = true;
+    acousticGates[0].openProgress = 0;
+    acousticGates[0].targetOpen = 0;
+    acousticGates[0].requiredChord = "C Major Triad";
+    acousticGates[1].locked = true;
+    acousticGates[1].openProgress = 0;
+    acousticGates[1].targetOpen = 0;
+    acousticGates[1].requiredChord = "Fjord Arpeggio";
   }
 }
 
@@ -357,9 +386,15 @@ window.addEventListener("keydown", (e) => {
     resetGame();
     return;
   }
-  if ((e.key === "Enter" || e.key === "n" || e.key === "N") && gameState === "won" && currentLevel === "tutorial") {
-    loadLevel("fjord");
-    return;
+  if ((e.key === "Enter" || e.key === "n" || e.key === "N") && gameState === "won") {
+    if (currentLevel === "tutorial") {
+      loadLevel("fjord");
+      return;
+    }
+    if (currentLevel === "fjord") {
+      loadLevel("finale");
+      return;
+    }
   }
   if (gameState !== "playing") return;
 
@@ -878,6 +913,7 @@ function drawPlatforms() {
 
 function drawCarillonRigs() {
   for (const rig of carillonRigs) {
+    if (rig.finaleOnly && currentLevel !== "finale") continue;
     const leftX = rig.x - rig.width / 2;
     const rightX = rig.x + rig.width / 2;
     const topY = rig.y - rig.height;
@@ -1117,6 +1153,12 @@ function drawStateOverlay() {
   if (isWin && currentLevel === "tutorial") {
     ctx.fillText(
       "Tutorial Complete! Press [Enter] for Fjord Channel  ·  [R] Replay",
+      GAME_WIDTH / 2,
+      GAME_HEIGHT / 2 + 24
+    );
+  } else if (isWin && currentLevel === "fjord") {
+    ctx.fillText(
+      "Fjord Cleared! Press [Enter] for High-Pressure Finale  ·  [R] Replay",
       GAME_WIDTH / 2,
       GAME_HEIGHT / 2 + 24
     );
