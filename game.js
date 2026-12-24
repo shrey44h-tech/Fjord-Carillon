@@ -1074,23 +1074,34 @@ function drawPlayer() {
 
 function drawHUD() {
   const selectedBell = carillonRigs[selectedRigIndex]?.bells[selectedBellIndex];
-  const noteText = selectedBell ? selectedBell.note : "-";
+  const noteText = selectedBell ? `${selectedBell.note} (${Math.round(selectedBell.freq)}Hz)` : "-";
   const completedCount = chords.filter((c) => c.completed).length;
+  const levelLabel =
+    currentLevel === "tutorial" ? "Tutorial" : currentLevel === "fjord" ? "Fjord Channel" : "Fjord Finale";
+  const pendingGates = acousticGates.filter((g) => g.locked).map((g) => g.requiredChord);
+  const objectiveText = pendingGates.length > 0 ? `Unlock: ${pendingGates.join(", ")}` : "All Gates Open!";
+  const recentText = recentNotes.length > 0 ? recentNotes.join(" → ") : "—";
 
-  ctx.fillStyle = "rgba(13, 22, 34, 0.72)";
-  ctx.fillRect(14, 14, 800, 32);
+  ctx.fillStyle = "rgba(13, 22, 34, 0.78)";
+  ctx.fillRect(14, 12, GAME_WIDTH - 28, 44);
   ctx.strokeStyle = "rgba(125, 226, 255, 0.35)";
   ctx.lineWidth = 1;
-  ctx.strokeRect(14, 14, 800, 32);
+  ctx.strokeRect(14, 12, GAME_WIDTH - 28, 44);
 
   ctx.fillStyle = "#e6f2fa";
-  ctx.font = "13px system-ui, sans-serif";
+  ctx.font = "12px system-ui, sans-serif";
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
   ctx.fillText(
-    `Selected: ${noteText}  |  Chords: ${completedCount}/${chords.length}  |  Lives: ${lives}  |  ${temperatureState.celsius}°C (${temperatureState.phase})  |  [A/D] Move · [W] Jump · [Q/E] Slide · [Space/Click] Strike`,
+    `Level: ${levelLabel}  |  Objective: ${objectiveText}  |  Lives: ${lives}  |  ${temperatureState.celsius}°C (${temperatureState.phase})`,
     24,
-    30
+    25
+  );
+  ctx.fillStyle = "#bae6fd";
+  ctx.fillText(
+    `Bell: ${noteText}  |  Chords: ${completedCount}/${chords.length}  |  Recent: ${recentText}`,
+    24,
+    43
   );
   ctx.textBaseline = "alphabetic";
 
