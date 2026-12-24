@@ -166,6 +166,38 @@ function playGateUnlockSound() {
   setTimeout(() => playBellTone(783.99), 180);
 }
 
+function playChordAudio(notes) {
+  const noteFreqs = {
+    C4: 261.63,
+    E4: 329.63,
+    G4: 392.0,
+    A4: 440.0,
+    C5: 523.25,
+    D5: 587.33,
+    G5: 783.99,
+  };
+  notes.forEach((n, idx) => {
+    const f = noteFreqs[n];
+    if (f) setTimeout(() => playBellTone(f), idx * 45);
+  });
+}
+
+function playIcebergCalveSound() {
+  if (!audioCtx || audioCtx.state === "suspended") return;
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = "triangle";
+  osc.frequency.setValueAtTime(95, now);
+  osc.frequency.exponentialRampToValueAtTime(38, now + 0.18);
+  gain.gain.setValueAtTime(0.08, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start(now);
+  osc.stop(now + 0.22);
+}
+
 function playHazardSound() {
   if (!audioCtx) return;
   if (audioCtx.state === "suspended") audioCtx.resume();
@@ -234,6 +266,7 @@ function checkChords() {
         }
         chord.completed = true;
         chordBanner = { text: `Harmonic Chord: ${chord.name}!`, timer: 2.5 };
+        playChordAudio(chord.notes);
 
         for (const gate of acousticGates) {
           if (gate.requiredChord === chord.name) {
@@ -618,6 +651,7 @@ function update(deltaTime) {
       berg.calveTimer -= dt * (0.7 + 0.6 * temperatureState.norm) * finaleMult;
       if (berg.calveTimer <= 0) {
         berg.calveTimer = 6 + Math.random() * 5;
+        playIcebergCalveSound();
         calvingShards.push({
           x: berg.x + (Math.random() - 0.5) * berg.w * 0.5,
           y: berg.y - berg.h * 0.35,
