@@ -17,6 +17,14 @@ let dragOffsetX = 0;
 let audioCtx = null;
 
 const bellRipples = [];
+const recentNotes = [];
+let chordBanner = null;
+
+const chords = [
+  { name: "C Major Triad", notes: ["C4", "E4", "G4"], completed: false },
+  { name: "A Minor Fifth", notes: ["A4", "C5"], completed: false },
+  { name: "Fjord Resonance", notes: ["C4", "E4", "G4", "A4", "C5"], completed: false },
+];
 
 const keys = {};
 
@@ -156,6 +164,27 @@ function strikeBell(rigIndex, bellIndex) {
   for (const gate of acousticGates) {
     if (gate.requiredNote === bell.note) {
       gate.targetOpen = 1;
+    }
+  }
+
+  recentNotes.push(bell.note);
+  if (recentNotes.length > 5) {
+    recentNotes.shift();
+  }
+  checkChords();
+}
+
+function checkChords() {
+  for (const chord of chords) {
+    if (chord.completed) continue;
+    const len = chord.notes.length;
+    if (recentNotes.length >= len) {
+      const slice = recentNotes.slice(recentNotes.length - len);
+      const matched = chord.notes.every((note, idx) => slice[idx] === note);
+      if (matched) {
+        chord.completed = true;
+        chordBanner = { text: `Harmonic Chord: ${chord.name}!`, timer: 2.5 };
+      }
     }
   }
 }
@@ -379,6 +408,13 @@ function update(deltaTime) {
     ripple.alpha -= 0.9 * dt;
     if (ripple.alpha <= 0 || ripple.r >= ripple.maxR) {
       bellRipples.splice(i, 1);
+    }
+  }
+
+  if (chordBanner) {
+    chordBanner.timer -= dt;
+    if (chordBanner.timer <= 0) {
+      chordBanner = null;
     }
   }
 
@@ -814,23 +850,41 @@ function drawPlayer() {
 function drawHUD() {
   const selectedBell = carillonRigs[selectedRigIndex]?.bells[selectedBellIndex];
   const noteText = selectedBell ? selectedBell.note : "-";
+  const completedCount = chords.filter((c) => c.completed).length;
 
   ctx.fillStyle = "rgba(13, 22, 34, 0.72)";
-  ctx.fillRect(14, 14, 515, 32);
+  ctx.fillRect(14, 14, 610, 32);
   ctx.strokeStyle = "rgba(125, 226, 255, 0.35)";
   ctx.lineWidth = 1;
-  ctx.strokeRect(14, 14, 515, 32);
+  ctx.strokeRect(14, 14, 610, 32);
 
   ctx.fillStyle = "#e6f2fa";
   ctx.font = "13px system-ui, sans-serif";
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
   ctx.fillText(
-    `Selected: ${noteText}  |  [A/D] Move · [W] Jump · [Q/E] Slide Rig · [Space/Click] Strike Bell`,
+    `Selected: ${noteText}  |  Chords: ${completedCount}/${chords.length}  |  [A/D] Move · [W] Jump · [Q/E] Slide Rig · [Space/Click] Strike`,
     24,
     30
   );
   ctx.textBaseline = "alphabetic";
+
+  if (chordBanner) {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, chordBanner.timer);
+    ctx.fillStyle = "rgba(20, 38, 59, 0.88)";
+    ctx.fillRect(GAME_WIDTH / 2 - 170, 58, 340, 36);
+    ctx.strokeStyle = "#ebd07a";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(GAME_WIDTH / 2 - 170, 58, 340, 36);
+
+    ctx.fillStyle = "#fff3c4";
+    ctx.font = "bold 15px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(chordBanner.text, GAME_WIDTH / 2, 76);
+    ctx.restore();
+  }
 }
 
 function drawBellRipples() {
