@@ -94,8 +94,8 @@ const carillonRigs = [
 ];
 
 const acousticGates = [
-  { x: 495, y: 295, w: 22, h: 100, requiredNote: "E4", openProgress: 0 },
-  { x: 710, y: 260, w: 22, h: 95, requiredNote: "C5", openProgress: 0 },
+  { x: 495, y: 295, w: 22, h: 100, requiredChord: "C Major Triad", locked: true, openProgress: 0, targetOpen: 0 },
+  { x: 710, y: 260, w: 22, h: 95, requiredChord: "A Minor Fifth", locked: true, openProgress: 0, targetOpen: 0 },
 ];
 
 function playBellTone(freq) {
@@ -161,12 +161,6 @@ function strikeBell(rigIndex, bellIndex) {
     note: bell.note,
   });
 
-  for (const gate of acousticGates) {
-    if (gate.requiredNote === bell.note) {
-      gate.targetOpen = 1;
-    }
-  }
-
   recentNotes.push(bell.note);
   if (recentNotes.length > 5) {
     recentNotes.shift();
@@ -184,6 +178,13 @@ function checkChords() {
       if (matched) {
         chord.completed = true;
         chordBanner = { text: `Harmonic Chord: ${chord.name}!`, timer: 2.5 };
+
+        for (const gate of acousticGates) {
+          if (gate.requiredChord === chord.name) {
+            gate.locked = false;
+            gate.targetOpen = 1;
+          }
+        }
       }
     }
   }
@@ -777,31 +778,33 @@ function drawCarillonRigs() {
 function drawAcousticGates() {
   for (const gate of acousticGates) {
     const shimmer = 0.45 + Math.sin(elapsedTime * 3) * 0.15;
-    const openOffset = gate.openProgress * (gate.h * 0.85);
+    const openOffset = gate.openProgress * (gate.h * 0.92);
 
     // Crystalline gate pillars
-    ctx.fillStyle = "#88cbe8";
+    ctx.fillStyle = gate.locked ? "#88cbe8" : "#ebd07a";
     ctx.fillRect(gate.x, gate.y, 4, gate.h);
     ctx.fillRect(gate.x + gate.w - 4, gate.y, 4, gate.h);
 
-    // Harmonic energy barrier
-    ctx.fillStyle = `rgba(125, 226, 255, ${shimmer * (1 - gate.openProgress)})`;
-    ctx.fillRect(gate.x + 4, gate.y + openOffset, gate.w - 8, gate.h - openOffset);
+    // Harmonic energy barrier (slides upward and fades as it opens)
+    if (gate.openProgress < 0.99) {
+      ctx.fillStyle = `rgba(125, 226, 255, ${shimmer * (1 - gate.openProgress)})`;
+      ctx.fillRect(gate.x + 4, gate.y + openOffset, gate.w - 8, gate.h - openOffset);
+    }
 
-    // Required note badge
+    // Lock / chord status badge
     ctx.fillStyle = "#14263b";
     ctx.beginPath();
-    ctx.arc(gate.x + gate.w / 2, gate.y - 12, 12, 0, Math.PI * 2);
+    ctx.arc(gate.x + gate.w / 2, gate.y - 12, 11, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = "#7de2ff";
+    ctx.strokeStyle = gate.locked ? "#7de2ff" : "#ebd07a";
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    ctx.fillStyle = "#e6f7ff";
-    ctx.font = "bold 10px system-ui, sans-serif";
+    ctx.fillStyle = gate.locked ? "#e6f7ff" : "#fff3c4";
+    ctx.font = "bold 9px system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(gate.requiredNote, gate.x + gate.w / 2, gate.y - 12);
+    ctx.fillText(gate.locked ? "🔒" : "✓", gate.x + gate.w / 2, gate.y - 12);
     ctx.textBaseline = "alphabetic";
   }
 }
