@@ -21,6 +21,7 @@ const recentNotes = [];
 const calvingShards = [];
 let chordBanner = null;
 let hazardFlash = 0;
+let noteDecayTimer = 0;
 let gameState = "playing"; // "playing" | "won" | "lost"
 let lives = 3;
 let currentLevel = "tutorial"; // "tutorial" | "fjord"
@@ -191,6 +192,7 @@ function strikeBell(rigIndex, bellIndex) {
   if (recentNotes.length > 5) {
     recentNotes.shift();
   }
+  noteDecayTimer = currentLevel === "finale" ? 4.0 : 8.0;
   checkChords();
 }
 
@@ -494,10 +496,18 @@ function update(deltaTime) {
   const dt = Math.min(deltaTime, 0.1);
   elapsedTime += dt;
 
-  // Ambient temperature cycle (-18°C to +4°C)
-  temperatureState.norm = (Math.sin(elapsedTime * ((Math.PI * 2) / 18)) + 1) * 0.5;
+  // Ambient temperature cycle (-18°C to +4°C), faster in finale
+  const cyclePeriod = currentLevel === "finale" ? 10 : 18;
+  temperatureState.norm = (Math.sin(elapsedTime * ((Math.PI * 2) / cyclePeriod)) + 1) * 0.5;
   temperatureState.celsius = Math.round(-18 + temperatureState.norm * 22);
   temperatureState.phase = temperatureState.norm >= 0.5 ? "Expansion" : "Contraction";
+
+  if (noteDecayTimer > 0) {
+    noteDecayTimer -= dt;
+    if (noteDecayTimer <= 0) {
+      recentNotes.length = 0;
+    }
+  }
 
   const floeSpeedScale = 0.65 + 0.7 * temperatureState.norm;
 
@@ -558,15 +568,16 @@ function update(deltaTime) {
 
   // Move icebergs and trigger calving (disabled in controlled tutorial room)
   if (currentLevel !== "tutorial") {
+    const finaleMult = currentLevel === "finale" ? 1.45 : 1.0;
     for (const berg of icebergs) {
-      berg.x += berg.speed * floeSpeedScale * dt;
+      berg.x += berg.speed * floeSpeedScale * finaleMult * dt;
       if (berg.speed > 0 && berg.x - berg.w / 2 > GAME_WIDTH + 50) {
         berg.x = -berg.w / 2 - 50;
       } else if (berg.speed < 0 && berg.x + berg.w / 2 < -50) {
         berg.x = GAME_WIDTH + berg.w / 2 + 50;
       }
 
-      berg.calveTimer -= dt * (0.7 + 0.6 * temperatureState.norm);
+      berg.calveTimer -= dt * (0.7 + 0.6 * temperatureState.norm) * finaleMult;
       if (berg.calveTimer <= 0) {
         berg.calveTimer = 6 + Math.random() * 5;
         calvingShards.push({
