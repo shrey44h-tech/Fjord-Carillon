@@ -19,6 +19,7 @@ let audioCtx = null;
 const bellRipples = [];
 const recentNotes = [];
 const calvingShards = [];
+const impactParticles = [];
 let chordBanner = null;
 let hazardFlash = 0;
 let noteDecayTimer = 0;
@@ -159,6 +160,29 @@ function playBellTone(freq) {
   overtone.stop(now + 1.45);
 }
 
+function playGateUnlockSound() {
+  playBellTone(523.25);
+  setTimeout(() => playBellTone(659.25), 90);
+  setTimeout(() => playBellTone(783.99), 180);
+}
+
+function playHazardSound() {
+  if (!audioCtx) return;
+  if (audioCtx.state === "suspended") audioCtx.resume();
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = "sawtooth";
+  osc.frequency.setValueAtTime(140, now);
+  osc.frequency.exponentialRampToValueAtTime(45, now + 0.25);
+  gain.gain.setValueAtTime(0.18, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start(now);
+  osc.stop(now + 0.3);
+}
+
 function getBellPosition(rig, bell) {
   const topY = rig.y - rig.height;
   return {
@@ -215,6 +239,17 @@ function checkChords() {
           if (gate.requiredChord === chord.name) {
             gate.locked = false;
             gate.targetOpen = 1;
+            playGateUnlockSound();
+            for (let p = 0; p < 12; p++) {
+              impactParticles.push({
+                x: gate.x + gate.w / 2,
+                y: gate.y + gate.h / 2,
+                vx: (Math.random() - 0.5) * 140,
+                vy: (Math.random() - 0.5) * 140,
+                life: 0.7,
+                color: "#fff3c4",
+              });
+            }
           }
         }
 
@@ -602,6 +637,17 @@ function update(deltaTime) {
     }
   }
 
+  // Update impact particles
+  for (let i = impactParticles.length - 1; i >= 0; i--) {
+    const pt = impactParticles[i];
+    pt.x += pt.vx * dt;
+    pt.y += pt.vy * dt;
+    pt.life -= dt;
+    if (pt.life <= 0) {
+      impactParticles.splice(i, 1);
+    }
+  }
+
   updatePlayer(dt);
 }
 
@@ -713,6 +759,17 @@ function updatePlayer(dt) {
 
 function triggerHazardRespawn() {
   hazardFlash = 0.65;
+  playHazardSound();
+  for (let p = 0; p < 14; p++) {
+    impactParticles.push({
+      x: player.x + player.w / 2,
+      y: player.y + player.h / 2,
+      vx: (Math.random() - 0.5) * 160,
+      vy: (Math.random() - 0.5) * 160,
+      life: 0.6,
+      color: "#ffb3b3",
+    });
+  }
   lives -= 1;
   if (lives <= 0) {
     lives = 0;
@@ -1236,6 +1293,18 @@ function drawTutorialGuide() {
   ctx.restore();
 }
 
+function drawImpactParticles() {
+  for (const pt of impactParticles) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, pt.life * 1.4);
+    ctx.fillStyle = pt.color;
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
 function draw() {
   ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
@@ -1250,6 +1319,7 @@ function draw() {
   drawBellRipples();
   drawAcousticGates();
   drawCalvingShards();
+  drawImpactParticles();
   drawPlayer();
   drawSnow();
   drawHUD();
