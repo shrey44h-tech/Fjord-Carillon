@@ -21,6 +21,8 @@ const recentNotes = [];
 const calvingShards = [];
 let chordBanner = null;
 let hazardFlash = 0;
+let gameState = "playing"; // "playing" | "won" | "lost"
+let lives = 3;
 
 const temperatureState = {
   celsius: -8,
@@ -193,6 +195,10 @@ function checkChords() {
             gate.targetOpen = 1;
           }
         }
+
+        if (acousticGates.every((g) => !g.locked)) {
+          gameState = "won";
+        }
       }
     }
   }
@@ -279,8 +285,40 @@ function findRigFrameAt(x, y) {
   return null;
 }
 
+function resetGame() {
+  gameState = "playing";
+  lives = 3;
+  hazardFlash = 0;
+  chordBanner = null;
+  recentNotes.length = 0;
+  bellRipples.length = 0;
+  calvingShards.length = 0;
+
+  player.x = 110;
+  player.y = 378;
+  player.vx = 0;
+  player.vy = 0;
+  player.onGround = false;
+  player.standingFloe = null;
+
+  for (const chord of chords) {
+    chord.completed = false;
+  }
+  for (const gate of acousticGates) {
+    gate.locked = true;
+    gate.openProgress = 0;
+    gate.targetOpen = 0;
+  }
+}
+
 window.addEventListener("keydown", (e) => {
   keys[e.key] = true;
+
+  if ((e.key === "r" || e.key === "R") && gameState !== "playing") {
+    resetGame();
+    return;
+  }
+  if (gameState !== "playing") return;
 
   if ((e.key === "ArrowUp" || e.key === "w" || e.key === "W") && player.onGround) {
     player.vy = player.jumpForce;
@@ -373,6 +411,8 @@ const snowflakes = Array.from({ length: 42 }, () => ({
 }));
 
 function update(deltaTime) {
+  if (gameState !== "playing") return;
+
   const dt = Math.min(deltaTime, 0.1);
   elapsedTime += dt;
 
@@ -582,6 +622,12 @@ function updatePlayer(dt) {
 
 function triggerHazardRespawn() {
   hazardFlash = 0.65;
+  lives -= 1;
+  if (lives <= 0) {
+    lives = 0;
+    gameState = "lost";
+    return;
+  }
   player.x = 110;
   player.y = 378;
   player.vx = 0;
@@ -940,17 +986,17 @@ function drawHUD() {
   const completedCount = chords.filter((c) => c.completed).length;
 
   ctx.fillStyle = "rgba(13, 22, 34, 0.72)";
-  ctx.fillRect(14, 14, 735, 32);
+  ctx.fillRect(14, 14, 800, 32);
   ctx.strokeStyle = "rgba(125, 226, 255, 0.35)";
   ctx.lineWidth = 1;
-  ctx.strokeRect(14, 14, 735, 32);
+  ctx.strokeRect(14, 14, 800, 32);
 
   ctx.fillStyle = "#e6f2fa";
   ctx.font = "13px system-ui, sans-serif";
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
   ctx.fillText(
-    `Selected: ${noteText}  |  Chords: ${completedCount}/${chords.length}  |  ${temperatureState.celsius}°C (${temperatureState.phase})  |  [A/D] Move · [W] Jump · [Q/E] Slide · [Space/Click] Strike`,
+    `Selected: ${noteText}  |  Chords: ${completedCount}/${chords.length}  |  Lives: ${lives}  |  ${temperatureState.celsius}°C (${temperatureState.phase})  |  [A/D] Move · [W] Jump · [Q/E] Slide · [Space/Click] Strike`,
     24,
     30
   );
@@ -1004,6 +1050,29 @@ function drawCalvingShards() {
   }
 }
 
+function drawStateOverlay() {
+  if (gameState === "playing") return;
+
+  ctx.fillStyle = "rgba(10, 18, 28, 0.72)";
+  ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+
+  const isWin = gameState === "won";
+  ctx.fillStyle = isWin ? "#fff3c4" : "#ffb3b3";
+  ctx.font = "bold 32px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(
+    isWin ? "Fjord Resonated — Level Complete!" : "Frozen in the Fjord — Level Failed",
+    GAME_WIDTH / 2,
+    GAME_HEIGHT / 2 - 20
+  );
+
+  ctx.fillStyle = "#e6f2fa";
+  ctx.font = "16px system-ui, sans-serif";
+  ctx.fillText("Press [R] to Restart", GAME_WIDTH / 2, GAME_HEIGHT / 2 + 24);
+  ctx.textBaseline = "alphabetic";
+}
+
 function draw() {
   ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
@@ -1025,6 +1094,8 @@ function draw() {
     ctx.fillStyle = `rgba(220, 60, 60, ${hazardFlash * 0.35})`;
     ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
   }
+
+  drawStateOverlay();
 }
 
 function gameLoop(timestamp) {
