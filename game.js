@@ -19,6 +19,56 @@ const floes = [
   { x: 755, y: 490, w: 115, h: 28, speed: -3.5, phase: 2.5 },
 ];
 
+const icebergs = [
+  { x: 350, y: 306, w: 68, h: 58 },
+  { x: 595, y: 308, w: 84, h: 72 },
+  { x: 480, y: 302, w: 46, h: 38 },
+];
+
+const platforms = [
+  { x: 70, y: 410, w: 190, h: 28 },
+  { x: 330, y: 375, w: 160, h: 24 },
+  { x: 530, y: 395, w: 170, h: 24 },
+  { x: 730, y: 355, w: 175, h: 28 },
+];
+
+const carillonRigs = [
+  {
+    x: 165,
+    y: 410,
+    width: 116,
+    height: 92,
+    bells: [
+      { note: "C4", freq: 261.63, offsetX: -34, size: 16, color: "#d4a84f", swing: 0, ringTimer: 0 },
+      { note: "E4", freq: 329.63, offsetX: 0, size: 14, color: "#e0b963", swing: 0, ringTimer: 0 },
+      { note: "G4", freq: 392.0, offsetX: 34, size: 12, color: "#ebd07a", swing: 0, ringTimer: 0 },
+    ],
+  },
+  {
+    x: 615,
+    y: 395,
+    width: 96,
+    height: 84,
+    bells: [
+      { note: "A4", freq: 440.0, offsetX: -24, size: 13, color: "#d4a84f", swing: 0, ringTimer: 0 },
+      { note: "C5", freq: 523.25, offsetX: 24, size: 11, color: "#ebd07a", swing: 0, ringTimer: 0 },
+    ],
+  },
+];
+
+const acousticGates = [
+  { x: 495, y: 295, w: 22, h: 100, requiredNote: "E4", openProgress: 0 },
+  { x: 710, y: 260, w: 22, h: 95, requiredNote: "C5", openProgress: 0 },
+];
+
+const snowflakes = Array.from({ length: 42 }, () => ({
+  x: Math.random() * GAME_WIDTH,
+  y: Math.random() * GAME_HEIGHT,
+  r: 1 + Math.random() * 2,
+  speedY: 16 + Math.random() * 24,
+  drift: Math.random() * Math.PI * 2,
+}));
+
 function update(deltaTime) {
   const dt = Math.min(deltaTime, 0.1);
   elapsedTime += dt;
@@ -29,6 +79,26 @@ function update(deltaTime) {
       floe.x = -floe.w / 2 - 40;
     } else if (floe.speed < 0 && floe.x + floe.w / 2 < -40) {
       floe.x = GAME_WIDTH + floe.w / 2 + 40;
+    }
+  }
+
+  for (const flake of snowflakes) {
+    flake.y += flake.speedY * dt;
+    flake.x += Math.sin(elapsedTime * 1.3 + flake.drift) * 10 * dt;
+    if (flake.y > GAME_HEIGHT + 4) {
+      flake.y = -4;
+      flake.x = Math.random() * GAME_WIDTH;
+    }
+  }
+
+  for (const rig of carillonRigs) {
+    for (const bell of rig.bells) {
+      if (bell.ringTimer > 0) {
+        bell.ringTimer = Math.max(0, bell.ringTimer - dt);
+        bell.swing = Math.sin(bell.ringTimer * 18) * 0.22 * bell.ringTimer;
+      } else {
+        bell.swing = 0;
+      }
     }
   }
 }
@@ -180,13 +250,164 @@ function drawGlacierFloes() {
   }
 }
 
+function drawIcebergs() {
+  for (const berg of icebergs) {
+    // Lit left facet
+    ctx.fillStyle = "#d9effa";
+    ctx.beginPath();
+    ctx.moveTo(berg.x - berg.w * 0.5, berg.y);
+    ctx.lineTo(berg.x - berg.w * 0.12, berg.y - berg.h);
+    ctx.lineTo(berg.x + berg.w * 0.08, berg.y - berg.h * 0.65);
+    ctx.lineTo(berg.x, berg.y);
+    ctx.closePath();
+    ctx.fill();
+
+    // Shaded right facet
+    ctx.fillStyle = "#7cb0cc";
+    ctx.beginPath();
+    ctx.moveTo(berg.x, berg.y);
+    ctx.lineTo(berg.x + berg.w * 0.08, berg.y - berg.h * 0.65);
+    ctx.lineTo(berg.x + berg.w * 0.28, berg.y - berg.h * 0.82);
+    ctx.lineTo(berg.x + berg.w * 0.5, berg.y);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+function drawPlatforms() {
+  for (const p of platforms) {
+    // Ice underside
+    ctx.fillStyle = "#5b96b5";
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y + 8);
+    ctx.lineTo(p.x + p.w, p.y + 8);
+    ctx.lineTo(p.x + p.w - 14, p.y + p.h);
+    ctx.lineTo(p.x + 14, p.y + p.h);
+    ctx.closePath();
+    ctx.fill();
+
+    // Snow-capped top surface
+    ctx.fillStyle = "#edf8fe";
+    ctx.fillRect(p.x, p.y, p.w, 10);
+
+    ctx.fillStyle = "#b8dfef";
+    ctx.fillRect(p.x, p.y + 8, p.w, 4);
+  }
+}
+
+function drawCarillonRigs() {
+  for (const rig of carillonRigs) {
+    const leftX = rig.x - rig.width / 2;
+    const rightX = rig.x + rig.width / 2;
+    const topY = rig.y - rig.height;
+
+    // Timber posts and crossbeam
+    ctx.strokeStyle = "#4b382a";
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(leftX, rig.y);
+    ctx.lineTo(leftX + 6, topY);
+    ctx.moveTo(rightX, rig.y);
+    ctx.lineTo(rightX - 6, topY);
+    ctx.moveTo(leftX - 4, topY + 6);
+    ctx.lineTo(rightX + 4, topY + 6);
+    ctx.stroke();
+
+    // Tuned bells
+    for (const bell of rig.bells) {
+      const bx = rig.x + bell.offsetX;
+      const by = topY + 8;
+
+      ctx.save();
+      ctx.translate(bx, by);
+      ctx.rotate(bell.swing);
+
+      // Hanging rope
+      ctx.strokeStyle = "#2b2119";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, 14);
+      ctx.stroke();
+
+      // Bell body
+      ctx.fillStyle = bell.color;
+      ctx.beginPath();
+      ctx.moveTo(-bell.size * 0.45, 14);
+      ctx.lineTo(bell.size * 0.45, 14);
+      ctx.lineTo(bell.size * 0.72, 14 + bell.size * 1.15);
+      ctx.lineTo(-bell.size * 0.72, 14 + bell.size * 1.15);
+      ctx.closePath();
+      ctx.fill();
+
+      // Bell rim highlight
+      ctx.fillStyle = "#fff3c4";
+      ctx.fillRect(-bell.size * 0.75, 14 + bell.size * 1.05, bell.size * 1.5, 3);
+
+      // Note label
+      ctx.fillStyle = "#e6f2fa";
+      ctx.font = "bold 11px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(bell.note, 0, 14 + bell.size * 1.15 + 14);
+
+      ctx.restore();
+    }
+  }
+}
+
+function drawAcousticGates() {
+  for (const gate of acousticGates) {
+    const shimmer = 0.45 + Math.sin(elapsedTime * 3) * 0.15;
+    const openOffset = gate.openProgress * (gate.h * 0.85);
+
+    // Crystalline gate pillars
+    ctx.fillStyle = "#88cbe8";
+    ctx.fillRect(gate.x, gate.y, 4, gate.h);
+    ctx.fillRect(gate.x + gate.w - 4, gate.y, 4, gate.h);
+
+    // Harmonic energy barrier
+    ctx.fillStyle = `rgba(125, 226, 255, ${shimmer * (1 - gate.openProgress)})`;
+    ctx.fillRect(gate.x + 4, gate.y + openOffset, gate.w - 8, gate.h - openOffset);
+
+    // Required note badge
+    ctx.fillStyle = "#14263b";
+    ctx.beginPath();
+    ctx.arc(gate.x + gate.w / 2, gate.y - 12, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#7de2ff";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = "#e6f7ff";
+    ctx.font = "bold 10px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(gate.requiredNote, gate.x + gate.w / 2, gate.y - 12);
+    ctx.textBaseline = "alphabetic";
+  }
+}
+
+function drawSnow() {
+  ctx.fillStyle = "rgba(240, 248, 255, 0.75)";
+  for (const flake of snowflakes) {
+    ctx.beginPath();
+    ctx.arc(flake.x, flake.y, flake.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 function draw() {
   ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
   drawSky();
   drawMountains();
+  drawIcebergs();
   drawFrozenWater();
   drawGlacierFloes();
+  drawPlatforms();
+  drawCarillonRigs();
+  drawAcousticGates();
+  drawSnow();
 }
 
 function gameLoop(timestamp) {
