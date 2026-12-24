@@ -18,7 +18,9 @@ let audioCtx = null;
 
 const bellRipples = [];
 const recentNotes = [];
+const calvingShards = [];
 let chordBanner = null;
+let hazardFlash = 0;
 
 const temperatureState = {
   celsius: -8,
@@ -59,9 +61,9 @@ const floes = [
 ];
 
 const icebergs = [
-  { x: 350, y: 306, w: 68, h: 58 },
-  { x: 595, y: 308, w: 84, h: 72 },
-  { x: 480, y: 302, w: 46, h: 38 },
+  { x: 350, y: 306, w: 68, h: 58, speed: 5.5, calveTimer: 4.5 },
+  { x: 595, y: 308, w: 84, h: 72, speed: -4.5, calveTimer: 7.0 },
+  { x: 480, y: 302, w: 46, h: 38, speed: 3.5, calveTimer: 9.0 },
 ];
 
 const platforms = [
@@ -432,6 +434,43 @@ function update(deltaTime) {
     }
   }
 
+  if (hazardFlash > 0) {
+    hazardFlash = Math.max(0, hazardFlash - dt * 2.5);
+  }
+
+  // Move icebergs and trigger calving
+  for (const berg of icebergs) {
+    berg.x += berg.speed * floeSpeedScale * dt;
+    if (berg.speed > 0 && berg.x - berg.w / 2 > GAME_WIDTH + 50) {
+      berg.x = -berg.w / 2 - 50;
+    } else if (berg.speed < 0 && berg.x + berg.w / 2 < -50) {
+      berg.x = GAME_WIDTH + berg.w / 2 + 50;
+    }
+
+    berg.calveTimer -= dt * (0.7 + 0.6 * temperatureState.norm);
+    if (berg.calveTimer <= 0) {
+      berg.calveTimer = 6 + Math.random() * 5;
+      calvingShards.push({
+        x: berg.x + (Math.random() - 0.5) * berg.w * 0.5,
+        y: berg.y - berg.h * 0.35,
+        vx: (Math.random() - 0.5) * 45,
+        vy: 30,
+        size: 7 + Math.random() * 5,
+      });
+    }
+  }
+
+  // Update calving ice shards
+  for (let i = calvingShards.length - 1; i >= 0; i--) {
+    const shard = calvingShards[i];
+    shard.vy += 320 * dt;
+    shard.x += shard.vx * dt;
+    shard.y += shard.vy * dt;
+    if (shard.y > GAME_HEIGHT + 20) {
+      calvingShards.splice(i, 1);
+    }
+  }
+
   updatePlayer(dt);
 }
 
@@ -513,15 +552,42 @@ function updatePlayer(dt) {
     }
   }
 
+  // Environmental hazard detection: calving shards & iceberg collisions
+  const px = player.x + player.w / 2;
+  const py = player.y + player.h / 2;
+
+  for (let i = calvingShards.length - 1; i >= 0; i--) {
+    const shard = calvingShards[i];
+    if (Math.hypot(px - shard.x, py - shard.y) < shard.size + 11) {
+      calvingShards.splice(i, 1);
+      triggerHazardRespawn();
+      return;
+    }
+  }
+
+  for (const berg of icebergs) {
+    const withinX = player.x + player.w > berg.x - berg.w * 0.35 && player.x < berg.x + berg.w * 0.35;
+    const withinY = player.y + player.h > berg.y - berg.h * 0.7 && player.y < berg.y;
+    if (withinX && withinY) {
+      triggerHazardRespawn();
+      return;
+    }
+  }
+
   // Respawn if fallen into the frozen water
   if (player.y > GAME_HEIGHT + 20) {
-    player.x = 110;
-    player.y = 378;
-    player.vx = 0;
-    player.vy = 0;
-    player.onGround = false;
-    player.standingFloe = null;
+    triggerHazardRespawn();
   }
+}
+
+function triggerHazardRespawn() {
+  hazardFlash = 0.65;
+  player.x = 110;
+  player.y = 378;
+  player.vx = 0;
+  player.vy = 0;
+  player.onGround = false;
+  player.standingFloe = null;
 }
 
 function drawSky() {
@@ -926,6 +992,18 @@ function drawBellRipples() {
   }
 }
 
+function drawCalvingShards() {
+  for (const shard of calvingShards) {
+    ctx.fillStyle = "#bfe8fc";
+    ctx.beginPath();
+    ctx.moveTo(shard.x, shard.y - shard.size);
+    ctx.lineTo(shard.x + shard.size * 0.85, shard.y + shard.size * 0.6);
+    ctx.lineTo(shard.x - shard.size * 0.85, shard.y + shard.size * 0.6);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
 function draw() {
   ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
@@ -938,9 +1016,15 @@ function draw() {
   drawCarillonRigs();
   drawBellRipples();
   drawAcousticGates();
+  drawCalvingShards();
   drawPlayer();
   drawSnow();
   drawHUD();
+
+  if (hazardFlash > 0) {
+    ctx.fillStyle = `rgba(220, 60, 60, ${hazardFlash * 0.35})`;
+    ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+  }
 }
 
 function gameLoop(timestamp) {
