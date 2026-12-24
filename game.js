@@ -23,7 +23,8 @@ const impactParticles = [];
 let chordBanner = null;
 let hazardFlash = 0;
 let noteDecayTimer = 0;
-let gameState = "playing"; // "playing" | "won" | "lost"
+let transitionAlpha = 0;
+let gameState = "menu"; // "menu" | "playing" | "paused" | "won" | "lost"
 let lives = 3;
 let currentLevel = "tutorial"; // "tutorial" | "fjord"
 
@@ -404,6 +405,7 @@ function isRigAligned(rig) {
 function loadLevel(levelName) {
   currentLevel = levelName;
   gameState = "playing";
+  transitionAlpha = 1.0;
   lives = 3;
   hazardFlash = 0;
   chordBanner = null;
@@ -471,6 +473,29 @@ function resetGame() {
 
 window.addEventListener("keydown", (e) => {
   keys[e.key] = true;
+
+  if (gameState === "menu") {
+    if (e.key === "1") loadLevel("tutorial");
+    else if (e.key === "2") loadLevel("fjord");
+    else if (e.key === "3") loadLevel("finale");
+    return;
+  }
+
+  if (e.key === "p" || e.key === "P" || e.key === "Escape") {
+    if (gameState === "playing") {
+      gameState = "paused";
+      return;
+    } else if (gameState === "paused") {
+      gameState = "playing";
+      return;
+    }
+  }
+
+  if ((e.key === "m" || e.key === "M") && gameState !== "playing") {
+    gameState = "menu";
+    transitionAlpha = 0.8;
+    return;
+  }
 
   if ((e.key === "r" || e.key === "R") && gameState !== "playing") {
     resetGame();
@@ -1339,11 +1364,62 @@ function drawCalvingShards() {
   }
 }
 
+function drawMenu() {
+  ctx.fillStyle = "rgba(10, 18, 28, 0.78)";
+  ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+
+  ctx.fillStyle = "#fff3c4";
+  ctx.font = "bold 42px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("FJORD CARILLON", GAME_WIDTH / 2, 165);
+
+  ctx.fillStyle = "#bae6fd";
+  ctx.font = "15px system-ui, sans-serif";
+  ctx.fillText("Select a Level to Begin", GAME_WIDTH / 2, 210);
+
+  const options = [
+    "[1]  Tutorial — Carillon Alignment & Duet",
+    "[2]  Fjord Channel — Calving Icebergs & Chords",
+    "[3]  Fjord Finale — High-Pressure Resonance",
+  ];
+  options.forEach((label, idx) => {
+    const y = 265 + idx * 48;
+    ctx.fillStyle = "rgba(20, 38, 59, 0.88)";
+    ctx.fillRect(GAME_WIDTH / 2 - 200, y - 18, 400, 36);
+    ctx.strokeStyle = "#7de2ff";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(GAME_WIDTH / 2 - 200, y - 18, 400, 36);
+
+    ctx.fillStyle = "#e6f2fa";
+    ctx.font = "14px system-ui, sans-serif";
+    ctx.fillText(label, GAME_WIDTH / 2, y);
+  });
+  ctx.textBaseline = "alphabetic";
+}
+
 function drawStateOverlay() {
+  if (gameState === "menu") {
+    drawMenu();
+    return;
+  }
   if (gameState === "playing") return;
 
   ctx.fillStyle = "rgba(10, 18, 28, 0.72)";
   ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+
+  if (gameState === "paused") {
+    ctx.fillStyle = "#bae6fd";
+    ctx.font = "bold 32px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("Paused", GAME_WIDTH / 2, GAME_HEIGHT / 2 - 20);
+    ctx.fillStyle = "#e6f2fa";
+    ctx.font = "16px system-ui, sans-serif";
+    ctx.fillText("Press [P] or [Esc] to Resume  ·  [M] Main Menu", GAME_WIDTH / 2, GAME_HEIGHT / 2 + 24);
+    ctx.textBaseline = "alphabetic";
+    return;
+  }
 
   const isWin = gameState === "won";
   ctx.fillStyle = isWin ? "#fff3c4" : "#ffb3b3";
@@ -1461,6 +1537,11 @@ function draw() {
   }
 
   drawStateOverlay();
+
+  if (transitionAlpha > 0) {
+    ctx.fillStyle = `rgba(10, 18, 28, ${transitionAlpha})`;
+    ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+  }
 }
 
 function gameLoop(timestamp) {
@@ -1470,12 +1551,16 @@ function gameLoop(timestamp) {
   const deltaTime = (timestamp - lastTime) / 1000;
   lastTime = timestamp;
 
+  if (transitionAlpha > 0) {
+    transitionAlpha = Math.max(0, transitionAlpha - Math.min(deltaTime, 0.1) * 2.2);
+  }
+
   update(deltaTime);
   draw();
 
-  loadLevel("tutorial");
+  gameState = "menu";
 requestAnimationFrame(gameLoop);
 }
 
-loadLevel("tutorial");
+gameState = "menu";
 requestAnimationFrame(gameLoop);
