@@ -12,6 +12,8 @@ let elapsedTime = 0;
 let selectedRigIndex = 0;
 let selectedBellIndex = 0;
 let hoveredBell = null;
+let draggingRigIndex = null;
+let dragOffsetX = 0;
 let audioCtx = null;
 
 const floes = [
@@ -40,6 +42,8 @@ const carillonRigs = [
   {
     x: 165,
     y: 410,
+    minX: 132,
+    maxX: 200,
     width: 116,
     height: 92,
     bells: [
@@ -51,6 +55,8 @@ const carillonRigs = [
   {
     x: 615,
     y: 395,
+    minX: 580,
+    maxX: 650,
     width: 96,
     height: 84,
     bells: [
@@ -159,11 +165,34 @@ function findBellAt(x, y) {
   return null;
 }
 
+function moveRig(rigIndex, deltaX) {
+  const rig = carillonRigs[rigIndex];
+  if (!rig) return;
+  rig.x = Math.max(rig.minX, Math.min(rig.maxX, rig.x + deltaX));
+}
+
+function findRigFrameAt(x, y) {
+  for (let rIdx = 0; rIdx < carillonRigs.length; rIdx++) {
+    const rig = carillonRigs[rIdx];
+    const leftX = rig.x - rig.width / 2 - 6;
+    const rightX = rig.x + rig.width / 2 + 6;
+    const topY = rig.y - rig.height;
+    if (x >= leftX && x <= rightX && y >= topY - 4 && y <= rig.y + 4) {
+      return rIdx;
+    }
+  }
+  return null;
+}
+
 window.addEventListener("keydown", (e) => {
   if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
     moveSelection(1);
   } else if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
     moveSelection(-1);
+  } else if (e.key === "q" || e.key === "Q") {
+    moveRig(selectedRigIndex, -10);
+  } else if (e.key === "e" || e.key === "E") {
+    moveRig(selectedRigIndex, 10);
   } else if (e.key === " " || e.key === "Enter") {
     e.preventDefault();
     strikeBell(selectedRigIndex, selectedBellIndex);
@@ -190,8 +219,21 @@ window.addEventListener("keydown", (e) => {
 
 canvas.addEventListener("mousemove", (e) => {
   const pt = getCanvasPoint(e);
+  if (draggingRigIndex !== null) {
+    const rig = carillonRigs[draggingRigIndex];
+    rig.x = Math.max(rig.minX, Math.min(rig.maxX, pt.x - dragOffsetX));
+    canvas.style.cursor = "grabbing";
+    return;
+  }
+
   hoveredBell = findBellAt(pt.x, pt.y);
-  canvas.style.cursor = hoveredBell ? "pointer" : "default";
+  if (hoveredBell) {
+    canvas.style.cursor = "pointer";
+  } else if (findRigFrameAt(pt.x, pt.y) !== null) {
+    canvas.style.cursor = "grab";
+  } else {
+    canvas.style.cursor = "default";
+  }
 });
 
 canvas.addEventListener("mousedown", (e) => {
@@ -201,6 +243,23 @@ canvas.addEventListener("mousedown", (e) => {
     selectedRigIndex = hit.rIdx;
     selectedBellIndex = hit.bIdx;
     strikeBell(hit.rIdx, hit.bIdx);
+    return;
+  }
+
+  const rigIdx = findRigFrameAt(pt.x, pt.y);
+  if (rigIdx !== null) {
+    selectedRigIndex = rigIdx;
+    selectedBellIndex = 0;
+    draggingRigIndex = rigIdx;
+    dragOffsetX = pt.x - carillonRigs[rigIdx].x;
+    canvas.style.cursor = "grabbing";
+  }
+});
+
+window.addEventListener("mouseup", () => {
+  if (draggingRigIndex !== null) {
+    draggingRigIndex = null;
+    canvas.style.cursor = "default";
   }
 });
 
@@ -564,17 +623,17 @@ function drawHUD() {
   const noteText = selectedBell ? selectedBell.note : "-";
 
   ctx.fillStyle = "rgba(13, 22, 34, 0.72)";
-  ctx.fillRect(14, 14, 420, 32);
+  ctx.fillRect(14, 14, 515, 32);
   ctx.strokeStyle = "rgba(125, 226, 255, 0.35)";
   ctx.lineWidth = 1;
-  ctx.strokeRect(14, 14, 420, 32);
+  ctx.strokeRect(14, 14, 515, 32);
 
   ctx.fillStyle = "#e6f2fa";
   ctx.font = "13px system-ui, sans-serif";
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
   ctx.fillText(
-    `Selected: ${noteText}  |  [A/D] Select  ·  [Space] Strike  ·  [1-5] Quick Play  ·  Click Bell`,
+    `Selected: ${noteText}  |  [A/D] Select  ·  [Q/E] Slide Rig  ·  [Space] Strike  ·  Click Bell`,
     24,
     30
   );
