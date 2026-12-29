@@ -59,7 +59,7 @@ function update(dt) {
   if (levelState.status === "playing") {
     temperature.update(dt, input, environment.iceFloes);
     environment.update(dt);
-    icebergs.update(dt, gameState.elapsedTime, player, environment.iceFloes);
+    icebergs.update(dt, gameState.elapsedTime, player, environment.iceFloes, temperature.ambientTemp);
     player.update(dt, input, environment, { width: SCREEN_WIDTH, height: SCREEN_HEIGHT });
     carillons.update(dt, input, player, alignment.selectedBell, audio, (bell) => {
       harmony.recordStrike(bell);

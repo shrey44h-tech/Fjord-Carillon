@@ -30,8 +30,12 @@ class IceFloe {
     this.width = this.baseWidth * scaleFactor;
     this.height = this.baseHeight * scaleFactor;
     this.mass = this.baseMass * scaleFactor * scaleFactor;
-    // Colder water increases drag slightly
-    this.waterFriction = ambientTemp <= 0 ? 1.85 : 1.35;
+    // Colder water increases drag slightly; contraction speeds up drift
+    this.waterFriction = ambientTemp <= 0 ? 1.85 : 1.25;
+    this.bobAmplitude = ambientTemp > 0 ? (3.5 + this.depth * 2.0) : (2.0 + this.depth * 1.2);
+    // Shift glacier position slightly upward during expansion
+    const expansionShift = ambientTemp <= 0 ? -4 * (scaleFactor - 1) * 4 : 3 * (1 - scaleFactor) * 4;
+    this.y += expansionShift * 0.02;
   }
 
   update(dt, time, screenWidth) {

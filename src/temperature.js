@@ -44,8 +44,11 @@ class TemperatureSystem {
     ctx.fillStyle = isFreezing ? "#93c5fd" : "#fca5a5";
     ctx.font = "14px monospace";
     const stateLabel = isFreezing ? "EXPANDING" : "CONTRACTING";
+    let hazard = "";
+    if (this.ambientTemp < -12) hazard = " [DEEP FREEZE]";
+    else if (this.ambientTemp > 1) hazard = " [THAW SURGE]";
     ctx.fillText(
-      `Temp: ${this.ambientTemp.toFixed(1)}°C (${stateLabel} ${Math.round(this.scaleFactor * 100)}%) | [/]: Shift`,
+      `Temp: ${this.ambientTemp.toFixed(1)}°C (${stateLabel} ${Math.round(this.scaleFactor * 100)}%)${hazard} | [/]: Shift`,
       16,
       106
     );

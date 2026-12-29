@@ -18,13 +18,15 @@ class Iceberg {
     this.age = 0;
   }
 
-  update(dt, time) {
+  update(dt, time, tempSpeedFactor = 1.0) {
     this.age += dt;
     if (this.pattern === "patrol") {
-      this.vx = Math.cos(this.age * 0.9) * this.baseSpeed * 1.4;
+      this.vx = Math.cos(this.age * 0.9) * this.baseSpeed * 1.4 * tempSpeedFactor;
     } else if (this.pattern === "surge") {
       const burst = Math.max(0.25, Math.sin(this.age * 1.8));
-      this.vx = this.direction * this.baseSpeed * 1.6 * burst;
+      this.vx = this.direction * this.baseSpeed * 1.6 * burst * tempSpeedFactor;
+    } else {
+      this.vx = this.direction * this.baseSpeed * tempSpeedFactor;
     }
     this.x += this.vx * dt;
     this.y = this.baseY + Math.sin(time * 1.1 + this.bobPhase) * 3.5;
@@ -94,8 +96,9 @@ class IcebergManager {
     this.icebergs.push(new Iceberg(x, y, w, h, fromLeft ? 1 : -1, pattern));
   }
 
-  update(dt, time, player, floes) {
-    this.spawnTimer -= dt;
+  update(dt, time, player, floes, ambientTemp = -8) {
+    const tempSpeedFactor = ambientTemp > 0 ? 1.35 : 0.85;
+    this.spawnTimer -= dt * tempSpeedFactor;
     if (this.spawnTimer <= 0 && this.icebergs.length < this.maxIcebergs) {
       this._spawnIceberg();
       this.spawnTimer = this.spawnInterval;
@@ -103,7 +106,7 @@ class IcebergManager {
 
     for (let i = this.icebergs.length - 1; i >= 0; i--) {
       const berg = this.icebergs[i];
-      berg.update(dt, time);
+      berg.update(dt, time, tempSpeedFactor);
 
       // Remove off-screen icebergs
       if (berg.x < -berg.width || berg.x > this.width + berg.width) {
