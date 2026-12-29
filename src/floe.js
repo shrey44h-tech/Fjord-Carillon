@@ -3,12 +3,15 @@ class IceFloe {
     this.x = x;
     this.y = y;
     this.baseY = y;
+    this.baseWidth = width;
+    this.baseHeight = height;
     this.width = width;
     this.height = height;
     this.depth = depth;
 
     // Mass and movement properties
-    this.mass = (width * height) / 180;
+    this.baseMass = (width * height) / 180;
+    this.mass = this.baseMass;
     this.vx = (8 + depth * 12) * (Math.random() > 0.3 ? 1 : -0.5);
     this.vy = 0;
     this.maxSpeed = 140;
@@ -21,6 +24,14 @@ class IceFloe {
     this.currentSpeed = 10 + depth * 14;
     this.bobPhase = Math.random() * Math.PI * 2;
     this.bobAmplitude = 2.5 + depth * 1.5;
+  }
+
+  applyTemperature(scaleFactor, ambientTemp) {
+    this.width = this.baseWidth * scaleFactor;
+    this.height = this.baseHeight * scaleFactor;
+    this.mass = this.baseMass * scaleFactor * scaleFactor;
+    // Colder water increases drag slightly
+    this.waterFriction = ambientTemp <= 0 ? 1.85 : 1.35;
   }
 
   update(dt, time, screenWidth) {
