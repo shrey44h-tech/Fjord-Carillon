@@ -17,6 +17,20 @@ class HarmonicChordSystem {
     this.activeBanner = null;
   }
 
+  setLevel(level) {
+    this.completedChords.clear();
+    this.recentStrikes = [];
+    this.sequenceWindow = level >= 2 ? 2.6 : 3.5;
+    this.chords = [
+      { name: "C Major", notes: ["C4", "E4", "G4"] },
+      { name: "D Major", notes: ["D4", "F#4", "A4"] },
+      { name: "E Major", notes: ["E4", "G#4", "B4"] }
+    ];
+    if (level >= 2) {
+      this.chords.push({ name: "Fjord Resonance", notes: ["C4", "E4", "G4", "B4"] });
+    }
+  }
+
   recordStrike(bell) {
     const now = performance.now() / 1000;
     this.recentStrikes.push({

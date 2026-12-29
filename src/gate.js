@@ -92,11 +92,23 @@ class AcousticGate {
 
 class GateManager {
   constructor(width, waterLine) {
+    this.width = width;
+    this.waterLine = waterLine;
+    this.gates = [];
+    this.setLevel(1);
+  }
+
+  setLevel(level) {
     this.gates = [
-      new AcousticGate(width - 210, waterLine - 95, 95, "C Major"),
-      new AcousticGate(width - 130, waterLine - 95, 95, "D Major"),
-      new AcousticGate(width - 50, waterLine - 95, 95, "E Major")
+      new AcousticGate(this.width - 210, this.waterLine - 95, 95, "C Major"),
+      new AcousticGate(this.width - 130, this.waterLine - 95, 95, "D Major"),
+      new AcousticGate(this.width - 50, this.waterLine - 95, 95, "E Major")
     ];
+    if (level >= 2) {
+      this.gates.push(
+        new AcousticGate(this.width - 290, this.waterLine - 95, 95, "Fjord Resonance")
+      );
+    }
   }
 
   unlockByChord(chordName) {

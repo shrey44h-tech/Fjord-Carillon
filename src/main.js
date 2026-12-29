@@ -28,12 +28,8 @@ const gameState = {
 };
 
 function resetLevel(levelNumber) {
-  harmony.completedChords.clear();
-  harmony.recentStrikes = [];
-  for (const gate of gates.gates) {
-    gate.isLocked = true;
-    gate.openProgress = 0;
-  }
+  gates.setLevel(levelNumber);
+  harmony.setLevel(levelNumber);
   for (const rig of carillons.rigs) {
     for (const bell of rig.bells) {
       const sign = Math.random() > 0.5 ? 1 : -1;
