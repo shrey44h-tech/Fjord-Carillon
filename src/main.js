@@ -16,6 +16,7 @@ const gates = new GateManager(SCREEN_WIDTH, environment.waterLine);
 const harmony = new HarmonicChordSystem(carillons, audio, gates);
 const temperature = new TemperatureSystem();
 const icebergs = new IcebergManager(SCREEN_WIDTH, SCREEN_HEIGHT, environment.waterLine);
+const tutorial = new TutorialSystem(carillons, alignment, harmony, gates);
 const player = new Player(SCREEN_WIDTH / 2, environment.waterLine - 20);
 
 const gameState = {
@@ -37,6 +38,7 @@ function update(dt) {
   alignment.update(dt, input, player);
   gates.update(dt, player);
   harmony.update(dt);
+  tutorial.update(input, player);
   input.endFrame();
 }
 
@@ -48,6 +50,7 @@ function render() {
   alignment.render(ctx);
   harmony.render(ctx, SCREEN_WIDTH);
   temperature.render(ctx);
+  tutorial.render(ctx, SCREEN_WIDTH, SCREEN_HEIGHT);
 
   // Player
   player.render(ctx, input.mouse.isDown);
