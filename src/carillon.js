@@ -189,12 +189,10 @@ class CarillonRig {
     ctx.strokeStyle = "#64748b";
     ctx.lineWidth = 3;
     ctx.beginPath();
-    // Left & right vertical posts
     ctx.moveTo(x - halfW, y);
     ctx.lineTo(x - halfW * 0.82, y - h);
     ctx.moveTo(x + halfW, y);
     ctx.lineTo(x + halfW * 0.82, y - h);
-    // Top crossbeam
     ctx.moveTo(x - halfW * 0.92, y - h + 10);
     ctx.lineTo(x + halfW * 0.92, y - h + 10);
     ctx.stroke();
@@ -217,15 +215,21 @@ class CarillonRig {
 
 class CarillonManager {
   constructor(floes) {
+    this.rigs = [];
+    this.setLevel(floes, 1);
+  }
+
+  setLevel(floes, level) {
     const noteSets = [
       ["C4", "E4", "G4"],
       ["D4", "F#4", "A4"],
       ["E4", "G#4", "B4"]
     ];
-
-    // Mount rigs on the 3 largest/foreground floes
-    const sorted = [...floes].sort((a, b) => b.width - a.width).slice(0, 3);
-    this.rigs = sorted.map((floe, idx) => new CarillonRig(floe, noteSets[idx % noteSets.length]));
+    const sorted = [...floes].sort((a, b) => b.width - a.width);
+    const selected = level >= 2
+      ? [sorted[0], sorted[2], sorted[4]].filter(Boolean)
+      : sorted.slice(0, 3);
+    this.rigs = selected.map((floe, idx) => new CarillonRig(floe, noteSets[idx % noteSets.length]));
   }
 
   update(dt, input, player, selectedBell = null, audio = null, onStrike = null) {

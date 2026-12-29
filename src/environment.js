@@ -4,6 +4,8 @@ class FjordEnvironment {
     this.height = height;
     this.waterLine = Math.round(height * 0.68);
     this.time = 0;
+    this.level = 1;
+    this.channelNarrowing = 0;
 
     this.stars = this._createStars(55);
     this.floeManager = new FloeManager(width, height, this.waterLine, 9);
@@ -72,6 +74,12 @@ class FjordEnvironment {
       });
     }
     return bands;
+  }
+
+  setLevel(level) {
+    this.level = level;
+    this.channelNarrowing = level >= 2 ? 75 : 0;
+    this.floeManager.setLevel(level);
   }
 
   update(dt) {
@@ -211,6 +219,7 @@ class FjordEnvironment {
   }
 
   _drawGlacierFormations(ctx) {
+    const extra = this.channelNarrowing;
     // Left and right foreground ice shelves / seracs
     const leftGrad = ctx.createLinearGradient(0, this.waterLine - 70, 0, this.waterLine);
     leftGrad.addColorStop(0, "#bae6fd");
@@ -218,11 +227,11 @@ class FjordEnvironment {
     ctx.fillStyle = leftGrad;
     ctx.beginPath();
     ctx.moveTo(0, this.waterLine);
-    ctx.lineTo(0, this.waterLine - 58);
-    ctx.lineTo(42, this.waterLine - 72);
-    ctx.lineTo(78, this.waterLine - 34);
-    ctx.lineTo(122, this.waterLine - 46);
-    ctx.lineTo(156, this.waterLine);
+    ctx.lineTo(0, this.waterLine - 58 - extra * 0.35);
+    ctx.lineTo(42 + extra, this.waterLine - 72 - extra * 0.25);
+    ctx.lineTo(78 + extra, this.waterLine - 34);
+    ctx.lineTo(122 + extra, this.waterLine - 46);
+    ctx.lineTo(156 + extra, this.waterLine);
     ctx.closePath();
     ctx.fill();
 
@@ -232,11 +241,11 @@ class FjordEnvironment {
     ctx.fillStyle = rightGrad;
     ctx.beginPath();
     ctx.moveTo(this.width, this.waterLine);
-    ctx.lineTo(this.width, this.waterLine - 66);
-    ctx.lineTo(this.width - 48, this.waterLine - 82);
-    ctx.lineTo(this.width - 96, this.waterLine - 38);
-    ctx.lineTo(this.width - 144, this.waterLine - 52);
-    ctx.lineTo(this.width - 184, this.waterLine);
+    ctx.lineTo(this.width, this.waterLine - 66 - extra * 0.35);
+    ctx.lineTo(this.width - 48 - extra, this.waterLine - 82 - extra * 0.25);
+    ctx.lineTo(this.width - 96 - extra, this.waterLine - 38);
+    ctx.lineTo(this.width - 144 - extra, this.waterLine - 52);
+    ctx.lineTo(this.width - 184 - extra, this.waterLine);
     ctx.closePath();
     ctx.fill();
   }

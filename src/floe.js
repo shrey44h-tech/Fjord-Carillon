@@ -107,6 +107,16 @@ class FloeManager {
     this.floes = this._createFloes(count);
   }
 
+  setLevel(level) {
+    const targetCount = level >= 2 ? 12 : 9;
+    this.floes = this._createFloes(targetCount);
+    if (level >= 2) {
+      this.floes.forEach((f, idx) => {
+        f.currentSpeed *= idx % 2 === 0 ? 1.35 : -0.9;
+      });
+    }
+  }
+
   _createFloes(count) {
     const floes = [];
     for (let i = 0; i < count; i++) {

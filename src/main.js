@@ -46,8 +46,11 @@ function resetLevel(levelNumber) {
   player.vy = 0;
   if (levelNumber > 1) {
     tutorial.isActive = false;
+    environment.setLevel(levelNumber);
+    carillons.setLevel(environment.iceFloes, levelNumber);
     temperature.cycleSpeed = 0.18 + (levelNumber - 1) * 0.08;
     icebergs.maxIcebergs = Math.min(6, 3 + (levelNumber - 1));
+    icebergs.spawnInterval = Math.max(4.0, 8.0 - (levelNumber - 1) * 1.5);
   }
 }
 
