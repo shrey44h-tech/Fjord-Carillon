@@ -2,26 +2,33 @@ class LevelStateManager {
   constructor() {
     this.currentLevel = 1;
     this.status = "playing"; // "playing" | "won" | "lost"
+    this.failReason = "";
     this.timeLimit = 180; // seconds
     this.timeRemaining = this.timeLimit;
     this.elapsedInLevel = 0;
   }
 
-  update(dt, input, harmony, gates, onNextLevel, onRetry) {
+  update(dt, input, harmony, gates, player, onNextLevel, onRetry) {
     if (this.status === "playing") {
       this.elapsedInLevel += dt;
       this.timeRemaining = Math.max(0, this.timeRemaining - dt);
 
-      // 1. Detect successful puzzle completion (all 3 chords resonated / gates unlocked)
+      // 1. Detect successful puzzle completion (all chords resonated / gates unlocked)
       const allUnlocked = gates.gates.every((g) => !g.isLocked);
       if (allUnlocked && harmony.completedChords.size >= harmony.chords.length) {
         this.status = "won";
         return;
       }
 
-      // 2. Failure detection (time expired)
+      // 2. Failure detection (time expired or integrity depleted)
       if (this.timeRemaining <= 0) {
         this.status = "lost";
+        this.failReason = "Time expired before all acoustic gates opened.";
+        return;
+      }
+      if (player && player.integrity <= 0) {
+        this.status = "lost";
+        this.failReason = "Resonance shattered by iceberg/hazard impact.";
         return;
       }
     } else if (this.status === "won") {
@@ -51,7 +58,7 @@ class LevelStateManager {
     return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
   }
 
-  render(ctx, width, height, gates) {
+  render(ctx, width, height, gates, player) {
     ctx.save();
 
     // Top-right HUD feedback
@@ -59,8 +66,9 @@ class LevelStateManager {
     ctx.textAlign = "right";
     ctx.font = "14px monospace";
     ctx.fillStyle = this.timeRemaining < 30 ? "#fca5a5" : "#e2e8f0";
+    const integrity = player ? Math.round(player.integrity) : 100;
     ctx.fillText(
-      `Level ${this.currentLevel} | Gates: ${unlockedCount}/${gates.gates.length} | Time: ${this._formatTime(this.timeRemaining)}`,
+      `Level ${this.currentLevel} | Integrity: ${integrity}% | Gates: ${unlockedCount}/${gates.gates.length} | Time: ${this._formatTime(this.timeRemaining)}`,
       width - 16,
       26
     );
@@ -113,7 +121,7 @@ class LevelStateManager {
 
       ctx.fillStyle = "#e2e8f0";
       ctx.font = "14px monospace";
-      ctx.fillText("Time expired before all acoustic gates opened.", width * 0.5, cy + 94);
+      ctx.fillText(this.failReason || "Time expired before all acoustic gates opened.", width * 0.5, cy + 94);
 
       ctx.fillStyle = "#fbbf24";
       ctx.font = "bold 14px monospace";

@@ -146,6 +146,9 @@ class IcebergManager {
         const e = Math.min(player.restitution, berg.restitution);
         player.vx -= (1 + e) * velAlongNormal * nx;
         player.vy -= (1 + e) * velAlongNormal * ny;
+        if (Math.abs(velAlongNormal) > 35 && player.takeDamage) {
+          player.takeDamage(25);
+        }
       }
     }
   }

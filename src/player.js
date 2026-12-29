@@ -20,10 +20,23 @@ class Player {
     this.waterCurrentX = 14;
     this.isInWater = false;
     this.driftPhase = 0;
+
+    // Integrity / hazard state
+    this.integrity = 100;
+    this.invulnTimer = 0;
+  }
+
+  takeDamage(amount) {
+    if (this.invulnTimer > 0) return;
+    this.integrity = Math.max(0, this.integrity - amount);
+    this.invulnTimer = 0.85;
   }
 
   update(dt, input, environment, bounds) {
     this.driftPhase += dt * 2.2;
+    if (this.invulnTimer > 0) {
+      this.invulnTimer = Math.max(0, this.invulnTimer - dt);
+    }
 
     // 1. Keyboard controls -> directional force
     let inputX = 0;

@@ -40,6 +40,8 @@ function resetLevel(levelNumber) {
   player.y = environment.waterLine - 20;
   player.vx = 0;
   player.vy = 0;
+  player.integrity = 100;
+  player.invulnTimer = 0;
   if (levelNumber > 1) {
     tutorial.isActive = false;
     environment.setLevel(levelNumber);
@@ -70,6 +72,7 @@ function update(dt) {
     input,
     harmony,
     gates,
+    player,
     (nextLevel) => resetLevel(nextLevel),
     (curLevel) => resetLevel(curLevel)
   );
@@ -85,7 +88,7 @@ function render() {
   harmony.render(ctx, SCREEN_WIDTH);
   temperature.render(ctx);
   tutorial.render(ctx, SCREEN_WIDTH, SCREEN_HEIGHT);
-  levelState.render(ctx, SCREEN_WIDTH, SCREEN_HEIGHT, gates);
+  levelState.render(ctx, SCREEN_WIDTH, SCREEN_HEIGHT, gates, player);
 
   // Player
   player.render(ctx, input.mouse.isDown);
