@@ -7,7 +7,8 @@ class HarmonicChordSystem {
     this.chords = [
       { name: "C Major", notes: ["C4", "E4", "G4"] },
       { name: "D Major", notes: ["D4", "F#4", "A4"] },
-      { name: "E Major", notes: ["E4", "G#4", "B4"] }
+      { name: "E Major", notes: ["E4", "G#4", "B4"] },
+      { name: "Fjord Resonance", notes: ["C4", "E4", "G4", "B4"] }
     ];
 
     this.recentStrikes = [];

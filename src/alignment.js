@@ -51,17 +51,27 @@ class AlignmentSystem {
       this.selectedBell = bells[(idx + 1) % bells.length];
     }
 
-    // 2. Alignment controls (Q/E to tune down/up)
+    // 2. Alignment controls (Q/E to tune down/up; Shift: tune whole rig; Alt: fine-tune)
     if (this.selectedBell) {
       let tuneDir = 0;
       if (input.isKeyDown("KeyQ")) tuneDir -= 1;
       if (input.isKeyDown("KeyE")) tuneDir += 1;
 
       if (tuneDir !== 0) {
-        this.selectedBell.tuningOffset = Math.max(
-          -50,
-          Math.min(50, this.selectedBell.tuningOffset + tuneDir * this.tuneSpeed * dt)
-        );
+        const isFine = input.isKeyDown("AltLeft") || input.isKeyDown("AltRight");
+        const isRigWide = input.isKeyDown("ShiftLeft") || input.isKeyDown("ShiftRight");
+        const speed = isFine ? this.tuneSpeed * 0.35 : this.tuneSpeed;
+
+        const targets = isRigWide
+          ? (this.carillons.rigs.find((r) => r.bells.includes(this.selectedBell))?.bells || [this.selectedBell])
+          : [this.selectedBell];
+
+        for (const bell of targets) {
+          bell.tuningOffset = Math.max(
+            -50,
+            Math.min(50, bell.tuningOffset + tuneDir * speed * dt)
+          );
+        }
       }
     }
 

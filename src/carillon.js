@@ -233,6 +233,18 @@ class CarillonManager {
   }
 
   update(dt, input, player, selectedBell = null, audio = null, onStrike = null) {
+    // Multi-bell rig coordination (keys 1, 2, 3 strike all bells on that rig)
+    const rigKeys = ["Digit1", "Digit2", "Digit3"];
+    for (let i = 0; i < this.rigs.length; i++) {
+      if (input.wasKeyJustPressed(rigKeys[i])) {
+        for (const bell of this.rigs[i].bells) {
+          bell.strike(5.0, 1, audio);
+          if (onStrike) onStrike(bell);
+        }
+        this.rigs[i].floe.vy += 28 / this.rigs[i].floe.mass;
+      }
+    }
+
     for (const rig of this.rigs) {
       rig.update(dt, input, player, selectedBell, audio, onStrike);
     }
