@@ -17,6 +17,7 @@ const harmony = new HarmonicChordSystem(carillons, audio, gates);
 const temperature = new TemperatureSystem();
 const icebergs = new IcebergManager(SCREEN_WIDTH, SCREEN_HEIGHT, environment.waterLine);
 const tutorial = new TutorialSystem(carillons, alignment, harmony, gates);
+const levelState = new LevelStateManager();
 const player = new Player(SCREEN_WIDTH / 2, environment.waterLine - 20);
 
 const gameState = {
@@ -26,19 +27,53 @@ const gameState = {
   fps: 0
 };
 
+function resetLevel(levelNumber) {
+  harmony.completedChords.clear();
+  harmony.recentStrikes = [];
+  for (const gate of gates.gates) {
+    gate.isLocked = true;
+    gate.openProgress = 0;
+  }
+  for (const rig of carillons.rigs) {
+    for (const bell of rig.bells) {
+      const sign = Math.random() > 0.5 ? 1 : -1;
+      bell.tuningOffset = sign * (15 + Math.round(Math.random() * 25));
+    }
+  }
+  player.x = SCREEN_WIDTH / 2;
+  player.y = environment.waterLine - 20;
+  player.vx = 0;
+  player.vy = 0;
+  if (levelNumber > 1) {
+    tutorial.isActive = false;
+    temperature.cycleSpeed = 0.18 + (levelNumber - 1) * 0.08;
+    icebergs.maxIcebergs = Math.min(6, 3 + (levelNumber - 1));
+  }
+}
+
 function update(dt) {
   gameState.elapsedTime += dt;
-  temperature.update(dt, input, environment.iceFloes);
-  environment.update(dt);
-  icebergs.update(dt, gameState.elapsedTime, player, environment.iceFloes);
-  player.update(dt, input, environment, { width: SCREEN_WIDTH, height: SCREEN_HEIGHT });
-  carillons.update(dt, input, player, alignment.selectedBell, audio, (bell) => {
-    harmony.recordStrike(bell);
-  });
-  alignment.update(dt, input, player);
-  gates.update(dt, player);
-  harmony.update(dt);
-  tutorial.update(input, player);
+  if (levelState.status === "playing") {
+    temperature.update(dt, input, environment.iceFloes);
+    environment.update(dt);
+    icebergs.update(dt, gameState.elapsedTime, player, environment.iceFloes);
+    player.update(dt, input, environment, { width: SCREEN_WIDTH, height: SCREEN_HEIGHT });
+    carillons.update(dt, input, player, alignment.selectedBell, audio, (bell) => {
+      harmony.recordStrike(bell);
+    });
+    alignment.update(dt, input, player);
+    gates.update(dt, player);
+    harmony.update(dt);
+    tutorial.update(input, player);
+  }
+  levelState.update(
+    dt,
+    input,
+    harmony,
+    gates,
+    (nextLevel) => resetLevel(nextLevel),
+    (curLevel) => resetLevel(curLevel)
+  );
   input.endFrame();
 }
 
@@ -51,6 +86,7 @@ function render() {
   harmony.render(ctx, SCREEN_WIDTH);
   temperature.render(ctx);
   tutorial.render(ctx, SCREEN_WIDTH, SCREEN_HEIGHT);
+  levelState.render(ctx, SCREEN_WIDTH, SCREEN_HEIGHT, gates);
 
   // Player
   player.render(ctx, input.mouse.isDown);
