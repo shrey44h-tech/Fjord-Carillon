@@ -12,7 +12,8 @@ const audio = new CarillonAudio();
 const environment = new FjordEnvironment(SCREEN_WIDTH, SCREEN_HEIGHT);
 const carillons = new CarillonManager(environment.iceFloes);
 const alignment = new AlignmentSystem(carillons);
-const harmony = new HarmonicChordSystem(carillons, audio);
+const gates = new GateManager(SCREEN_WIDTH, environment.waterLine);
+const harmony = new HarmonicChordSystem(carillons, audio, gates);
 const player = new Player(SCREEN_WIDTH / 2, environment.waterLine - 20);
 
 const gameState = {
@@ -30,12 +31,14 @@ function update(dt) {
     harmony.recordStrike(bell);
   });
   alignment.update(dt, input, player);
+  gates.update(dt, player);
   harmony.update(dt);
   input.endFrame();
 }
 
 function render() {
   environment.render(ctx);
+  gates.render(ctx);
   carillons.render(ctx);
   alignment.render(ctx);
   harmony.render(ctx, SCREEN_WIDTH);

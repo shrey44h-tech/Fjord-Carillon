@@ -1,7 +1,8 @@
 class HarmonicChordSystem {
-  constructor(carillons, audio) {
+  constructor(carillons, audio, gates = null) {
     this.carillons = carillons;
     this.audio = audio;
+    this.gates = gates;
 
     this.chords = [
       { name: "C Major", notes: ["C4", "E4", "G4"] },
@@ -58,6 +59,9 @@ class HarmonicChordSystem {
   _triggerChord(chord, bells, allAligned) {
     if (allAligned) {
       this.completedChords.add(chord.name);
+      if (this.gates) {
+        this.gates.unlockByChord(chord.name);
+      }
     }
 
     const freqs = bells.map((b) => b.getFrequency(this.audio));
