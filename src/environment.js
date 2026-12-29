@@ -6,7 +6,8 @@ class FjordEnvironment {
     this.time = 0;
 
     this.stars = this._createStars(55);
-    this.iceFloes = this._createIceFloes(9);
+    this.floeManager = new FloeManager(width, height, this.waterLine, 9);
+    this.iceFloes = this.floeManager.floes;
     this.snowflakes = this._createSnowflakes(70);
     this.mistBands = this._createMistBands(4);
   }
@@ -75,13 +76,7 @@ class FjordEnvironment {
 
   update(dt) {
     this.time += dt;
-
-    for (const floe of this.iceFloes) {
-      floe.x += floe.speed * dt;
-      if (floe.x - floe.width * 0.6 > this.width) {
-        floe.x = -floe.width * 0.6;
-      }
-    }
+    this.floeManager.update(dt, this.time);
 
     for (const flake of this.snowflakes) {
       flake.y += flake.speedY * dt;
@@ -269,36 +264,7 @@ class FjordEnvironment {
   }
 
   _drawIceFloes(ctx) {
-    for (const floe of this.iceFloes) {
-      const bob = Math.sin(this.time * 1.8 + floe.bobPhase) * 2.2;
-      const x = floe.x;
-      const y = floe.y + bob;
-      const w = floe.width;
-      const h = floe.height;
-
-      // Submerged ice shadow
-      ctx.fillStyle = "rgba(14, 116, 144, 0.35)";
-      ctx.beginPath();
-      ctx.ellipse(x, y + h * 0.45, w * 0.52, h * 0.4, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Ice floe top polygon
-      ctx.fillStyle = "#dbeafe";
-      ctx.beginPath();
-      ctx.moveTo(x - w * 0.5, y);
-      ctx.lineTo(x - w * 0.3, y - h * 0.55);
-      ctx.lineTo(x + w * 0.25, y - h * 0.45);
-      ctx.lineTo(x + w * 0.5, y);
-      ctx.lineTo(x + w * 0.32, y + h * 0.35);
-      ctx.lineTo(x - w * 0.35, y + h * 0.3);
-      ctx.closePath();
-      ctx.fill();
-
-      // Crisp highlight edge
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.65)";
-      ctx.lineWidth = 1;
-      ctx.stroke();
-    }
+    this.floeManager.render(ctx);
   }
 
   _drawAtmosphere(ctx) {

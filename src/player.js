@@ -137,14 +137,17 @@ class Player {
         this.y += ny * overlap;
 
         // Relative velocity along collision normal
-        const relVx = this.vx - floe.speed;
-        const relVy = this.vy;
+        const relVx = this.vx - floe.vx;
+        const relVy = this.vy - floe.vy;
         const velAlongNormal = relVx * nx + relVy * ny;
 
         if (velAlongNormal < 0) {
-          const impulse = -(1 + this.restitution) * velAlongNormal;
-          this.vx += impulse * nx;
-          this.vy += impulse * ny;
+          const e = Math.min(this.restitution, floe.restitution);
+          const jImpulse = (-(1 + e) * velAlongNormal) / (1 / this.mass + 1 / floe.mass);
+          this.vx += (jImpulse / this.mass) * nx;
+          this.vy += (jImpulse / this.mass) * ny;
+          floe.vx -= (jImpulse / floe.mass) * nx;
+          floe.vy -= (jImpulse / floe.mass) * ny;
         }
       }
     }
