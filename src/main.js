@@ -58,6 +58,10 @@ function update(dt) {
   if (input.wasKeyJustPressed("KeyM")) {
     audio.toggleMute();
   }
+  if (input.wasKeyJustPressed("KeyR") && levelState.status === "playing") {
+    levelState.reset();
+    resetLevel(levelState.currentLevel);
+  }
   if (levelState.status === "playing") {
     temperature.update(dt, input, environment.iceFloes);
     environment.update(dt);
