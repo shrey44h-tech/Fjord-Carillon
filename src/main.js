@@ -18,6 +18,7 @@ const temperature = new TemperatureSystem();
 const icebergs = new IcebergManager(SCREEN_WIDTH, SCREEN_HEIGHT, environment.waterLine);
 const tutorial = new TutorialSystem(carillons, alignment, harmony, gates);
 const levelState = new LevelStateManager();
+const hud = new HUDSystem();
 const player = new Player(SCREEN_WIDTH / 2, environment.waterLine - 20);
 
 const gameState = {
@@ -54,6 +55,9 @@ function resetLevel(levelNumber) {
 
 function update(dt) {
   gameState.elapsedTime += dt;
+  if (input.wasKeyJustPressed("KeyM")) {
+    audio.toggleMute();
+  }
   if (levelState.status === "playing") {
     temperature.update(dt, input, environment.iceFloes);
     environment.update(dt);
@@ -88,6 +92,7 @@ function render() {
   harmony.render(ctx, SCREEN_WIDTH);
   temperature.render(ctx);
   tutorial.render(ctx, SCREEN_WIDTH, SCREEN_HEIGHT);
+  hud.render(ctx, SCREEN_WIDTH, gameState, player, temperature, carillons, gates, audio);
   levelState.render(ctx, SCREEN_WIDTH, SCREEN_HEIGHT, gates, player);
 
   // Player

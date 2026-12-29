@@ -1,6 +1,7 @@
 class CarillonAudio {
   constructor() {
     this.ctx = null;
+    this.isMuted = false;
     this.noteFrequencies = {
       C4: 261.63,
       D4: 293.66,
@@ -25,7 +26,13 @@ class CarillonAudio {
     }
   }
 
+  toggleMute() {
+    this.isMuted = !this.isMuted;
+    return this.isMuted;
+  }
+
   playBell(note, tuningOffsetCents = 0, impactForce = 1.0) {
+    if (this.isMuted) return;
     this._ensureContext();
     if (!this.ctx) return;
 
@@ -61,6 +68,7 @@ class CarillonAudio {
   }
 
   playChord(frequencies) {
+    if (this.isMuted) return;
     this._ensureContext();
     if (!this.ctx) return;
 
