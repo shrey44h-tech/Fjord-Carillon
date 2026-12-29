@@ -8,6 +8,7 @@ canvas.width = SCREEN_WIDTH;
 canvas.height = SCREEN_HEIGHT;
 
 const input = new InputHandler(canvas);
+const audio = new CarillonAudio();
 const environment = new FjordEnvironment(SCREEN_WIDTH, SCREEN_HEIGHT);
 const carillons = new CarillonManager(environment.iceFloes);
 const alignment = new AlignmentSystem(carillons);
@@ -24,7 +25,7 @@ function update(dt) {
   gameState.elapsedTime += dt;
   environment.update(dt);
   player.update(dt, input, environment, { width: SCREEN_WIDTH, height: SCREEN_HEIGHT });
-  carillons.update(dt, input, player);
+  carillons.update(dt, input, player, alignment.selectedBell, audio);
   alignment.update(dt, input, player);
   input.endFrame();
 }

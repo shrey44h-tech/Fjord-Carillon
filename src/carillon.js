@@ -10,6 +10,7 @@ class Bell {
     this.angle = 0;
     this.angularVelocity = 0;
     this.ringTimer = 0;
+    this.vibrationTimer = 0;
     this.ripples = [];
 
     // Tuning / alignment state (cents offset from target pitch, -50 to +50)
@@ -25,10 +26,15 @@ class Bell {
     return Math.abs(this.tuningOffset) <= 4;
   }
 
-  strike(impulse = 4.5) {
-    this.angularVelocity += (Math.random() > 0.5 ? 1 : -1) * impulse;
+  strike(impactForce = 4.5, direction = 1, audio = null) {
+    this.angularVelocity += direction * impactForce;
     this.ringTimer = 1.0;
+    this.vibrationTimer = 0.65;
     this.ripples.push({ radius: this.size * 0.6, alpha: 0.85 });
+
+    if (audio) {
+      audio.playBell(this.note, this.tuningOffset, impactForce);
+    }
   }
 
   update(dt, rigX, rigY) {
@@ -43,6 +49,9 @@ class Bell {
 
     if (this.ringTimer > 0) {
       this.ringTimer = Math.max(0, this.ringTimer - dt * 1.4);
+    }
+    if (this.vibrationTimer > 0) {
+      this.vibrationTimer = Math.max(0, this.vibrationTimer - dt);
     }
 
     for (let i = this.ripples.length - 1; i >= 0; i--) {
@@ -71,7 +80,8 @@ class Bell {
     }
 
     ctx.save();
-    ctx.translate(this.x, this.y);
+    const vibX = this.vibrationTimer > 0 ? Math.sin(this.vibrationTimer * 95) * 1.8 * this.vibrationTimer : 0;
+    ctx.translate(this.x + vibX, this.y);
     ctx.rotate(this.angle);
 
     // Bell yoke
@@ -119,24 +129,46 @@ class CarillonRig {
     }
   }
 
-  update(dt, input, player) {
+  update(dt, input, player, selectedBell = null, audio = null) {
     const rigX = this.floe.x;
     const rigY = this.floe.y - this.floe.height * 0.35;
 
     for (const bell of this.bells) {
       bell.update(dt, rigX, rigY);
 
-      // Mouse click interaction
+      let impactForce = 0;
+      let strikeDir = 1;
+
+      // 1. Mouse click strike
       if (input.mouse.justPressed && bell.containsPoint(input.mouse.x, input.mouse.y)) {
-        bell.strike(5.5);
+        impactForce = 5.5;
+        strikeDir = input.mouse.x < bell.x ? 1 : -1;
       }
 
-      // Player collision interaction
+      // 2. Keyboard strike on selected bell (F or Enter)
+      if (
+        bell === selectedBell &&
+        (input.wasKeyJustPressed("KeyF") || input.wasKeyJustPressed("Enter"))
+      ) {
+        impactForce = 5.2;
+        strikeDir = Math.random() > 0.5 ? 1 : -1;
+      }
+
+      // 3. Player collision strike
       const dx = player.x - bell.x;
       const dy = player.y - (bell.y + bell.size * 0.45);
       const hitDist = player.radius + bell.size * 0.55;
       if (dx * dx + dy * dy < hitDist * hitDist && bell.ringTimer < 0.7) {
-        bell.strike(4.5);
+        const playerSpeed = Math.hypot(player.vx, player.vy);
+        impactForce = Math.max(3.5, Math.min(8.0, playerSpeed / 45));
+        strikeDir = player.vx >= 0 ? 1 : -1;
+      }
+
+      if (impactForce > 0) {
+        bell.strike(impactForce, strikeDir, audio);
+        // Apply recoil force to host glacier floe
+        this.floe.vy += (impactForce * 18) / this.floe.mass;
+        this.floe.vx += (strikeDir * impactForce * 14) / this.floe.mass;
       }
     }
   }
@@ -190,9 +222,9 @@ class CarillonManager {
     this.rigs = sorted.map((floe, idx) => new CarillonRig(floe, noteSets[idx % noteSets.length]));
   }
 
-  update(dt, input, player) {
+  update(dt, input, player, selectedBell = null, audio = null) {
     for (const rig of this.rigs) {
-      rig.update(dt, input, player);
+      rig.update(dt, input, player, selectedBell, audio);
     }
   }
 
