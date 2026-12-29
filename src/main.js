@@ -8,6 +8,7 @@ canvas.width = SCREEN_WIDTH;
 canvas.height = SCREEN_HEIGHT;
 
 const input = new InputHandler(canvas);
+const environment = new FjordEnvironment(SCREEN_WIDTH, SCREEN_HEIGHT);
 
 const gameState = {
   isRunning: true,
@@ -24,6 +25,7 @@ const gameState = {
 
 function update(dt) {
   gameState.elapsedTime += dt;
+  environment.update(dt);
 
   let moveX = 0;
   let moveY = 0;
@@ -50,25 +52,7 @@ function update(dt) {
 }
 
 function render() {
-  ctx.fillStyle = "#131c2e";
-  ctx.fillRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
-
-  // Subtle grid
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.04)";
-  ctx.lineWidth = 1;
-  const gridSize = 48;
-  for (let x = 0; x <= SCREEN_WIDTH; x += gridSize) {
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, SCREEN_HEIGHT);
-    ctx.stroke();
-  }
-  for (let y = 0; y <= SCREEN_HEIGHT; y += gridSize) {
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(SCREEN_WIDTH, y);
-    ctx.stroke();
-  }
+  environment.render(ctx);
 
   // Player indicator
   ctx.beginPath();
