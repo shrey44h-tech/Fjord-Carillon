@@ -15,6 +15,7 @@ const alignment = new AlignmentSystem(carillons);
 const gates = new GateManager(SCREEN_WIDTH, environment.waterLine);
 const harmony = new HarmonicChordSystem(carillons, audio, gates);
 const temperature = new TemperatureSystem();
+const icebergs = new IcebergManager(SCREEN_WIDTH, SCREEN_HEIGHT, environment.waterLine);
 const player = new Player(SCREEN_WIDTH / 2, environment.waterLine - 20);
 
 const gameState = {
@@ -28,6 +29,7 @@ function update(dt) {
   gameState.elapsedTime += dt;
   temperature.update(dt, input, environment.iceFloes);
   environment.update(dt);
+  icebergs.update(dt, gameState.elapsedTime, player, environment.iceFloes);
   player.update(dt, input, environment, { width: SCREEN_WIDTH, height: SCREEN_HEIGHT });
   carillons.update(dt, input, player, alignment.selectedBell, audio, (bell) => {
     harmony.recordStrike(bell);
@@ -40,6 +42,7 @@ function update(dt) {
 
 function render() {
   environment.render(ctx);
+  icebergs.render(ctx);
   gates.render(ctx);
   carillons.render(ctx);
   alignment.render(ctx);
