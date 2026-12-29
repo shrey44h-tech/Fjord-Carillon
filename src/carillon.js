@@ -11,6 +11,18 @@ class Bell {
     this.angularVelocity = 0;
     this.ringTimer = 0;
     this.ripples = [];
+
+    // Tuning / alignment state (cents offset from target pitch, -50 to +50)
+    const sign = Math.random() > 0.5 ? 1 : -1;
+    this.tuningOffset = sign * (15 + Math.round(Math.random() * 25));
+  }
+
+  getAlignmentAccuracy() {
+    return Math.max(0, 1 - Math.abs(this.tuningOffset) / 50);
+  }
+
+  isAligned() {
+    return Math.abs(this.tuningOffset) <= 4;
   }
 
   strike(impulse = 4.5) {

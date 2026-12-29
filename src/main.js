@@ -10,6 +10,7 @@ canvas.height = SCREEN_HEIGHT;
 const input = new InputHandler(canvas);
 const environment = new FjordEnvironment(SCREEN_WIDTH, SCREEN_HEIGHT);
 const carillons = new CarillonManager(environment.iceFloes);
+const alignment = new AlignmentSystem(carillons);
 const player = new Player(SCREEN_WIDTH / 2, environment.waterLine - 20);
 
 const gameState = {
@@ -24,12 +25,14 @@ function update(dt) {
   environment.update(dt);
   player.update(dt, input, environment, { width: SCREEN_WIDTH, height: SCREEN_HEIGHT });
   carillons.update(dt, input, player);
+  alignment.update(dt, input, player);
   input.endFrame();
 }
 
 function render() {
   environment.render(ctx);
   carillons.render(ctx);
+  alignment.render(ctx);
 
   // Player
   player.render(ctx, input.mouse.isDown);
