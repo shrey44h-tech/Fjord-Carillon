@@ -1,0 +1,192 @@
+class Bell {
+  constructor(offsetX, offsetY, size, note) {
+    this.offsetX = offsetX;
+    this.offsetY = offsetY;
+    this.size = size;
+    this.note = note;
+
+    this.x = 0;
+    this.y = 0;
+    this.angle = 0;
+    this.angularVelocity = 0;
+    this.ringTimer = 0;
+    this.ripples = [];
+  }
+
+  strike(impulse = 4.5) {
+    this.angularVelocity += (Math.random() > 0.5 ? 1 : -1) * impulse;
+    this.ringTimer = 1.0;
+    this.ripples.push({ radius: this.size * 0.6, alpha: 0.85 });
+  }
+
+  update(dt, rigX, rigY) {
+    this.x = rigX + this.offsetX;
+    this.y = rigY + this.offsetY;
+
+    // Pendulum swing physics
+    const restoring = -18 * Math.sin(this.angle);
+    this.angularVelocity += restoring * dt;
+    this.angularVelocity *= Math.max(0, 1 - 1.8 * dt);
+    this.angle += this.angularVelocity * dt;
+
+    if (this.ringTimer > 0) {
+      this.ringTimer = Math.max(0, this.ringTimer - dt * 1.4);
+    }
+
+    for (let i = this.ripples.length - 1; i >= 0; i--) {
+      this.ripples[i].radius += 42 * dt;
+      this.ripples[i].alpha -= 0.75 * dt;
+      if (this.ripples[i].alpha <= 0) {
+        this.ripples.splice(i, 1);
+      }
+    }
+  }
+
+  containsPoint(px, py) {
+    const dx = px - this.x;
+    const dy = py - (this.y + this.size * 0.4);
+    return dx * dx + dy * dy <= (this.size + 6) * (this.size + 6);
+  }
+
+  render(ctx) {
+    // Expanding sound-wave ripples
+    for (const ripple of this.ripples) {
+      ctx.beginPath();
+      ctx.arc(this.x, this.y + this.size * 0.45, ripple.radius, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(251, 191, 36, ${ripple.alpha.toFixed(2)})`;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+
+    ctx.save();
+    ctx.translate(this.x, this.y);
+    ctx.rotate(this.angle);
+
+    // Bell yoke
+    ctx.fillStyle = "#475569";
+    ctx.fillRect(-this.size * 0.35, -3, this.size * 0.7, 5);
+
+    // Bell body
+    const s = this.size;
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.25, 0);
+    ctx.quadraticCurveTo(-s * 0.35, s * 0.55, -s * 0.55, s * 0.85);
+    ctx.lineTo(s * 0.55, s * 0.85);
+    ctx.quadraticCurveTo(s * 0.35, s * 0.55, s * 0.25, 0);
+    ctx.closePath();
+
+    ctx.fillStyle = this.ringTimer > 0 ? "#fbbf24" : "#d97706";
+    ctx.fill();
+    ctx.strokeStyle = "#fef3c7";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Clapper
+    ctx.beginPath();
+    ctx.arc(0, s * 0.9, s * 0.14, 0, Math.PI * 2);
+    ctx.fillStyle = "#1e293b";
+    ctx.fill();
+
+    ctx.restore();
+  }
+}
+
+class CarillonRig {
+  constructor(floe, notes) {
+    this.floe = floe;
+    this.width = Math.min(floe.width * 0.72, 76);
+    this.height = 54;
+    this.bells = [];
+
+    const count = notes.length;
+    const spacing = this.width / (count + 1);
+    for (let i = 0; i < count; i++) {
+      const offsetX = -this.width * 0.5 + spacing * (i + 1);
+      const size = 11 + (count - i) * 1.5;
+      this.bells.push(new Bell(offsetX, -this.height + 12, size, notes[i]));
+    }
+  }
+
+  update(dt, input, player) {
+    const rigX = this.floe.x;
+    const rigY = this.floe.y - this.floe.height * 0.35;
+
+    for (const bell of this.bells) {
+      bell.update(dt, rigX, rigY);
+
+      // Mouse click interaction
+      if (input.mouse.justPressed && bell.containsPoint(input.mouse.x, input.mouse.y)) {
+        bell.strike(5.5);
+      }
+
+      // Player collision interaction
+      const dx = player.x - bell.x;
+      const dy = player.y - (bell.y + bell.size * 0.45);
+      const hitDist = player.radius + bell.size * 0.55;
+      if (dx * dx + dy * dy < hitDist * hitDist && bell.ringTimer < 0.7) {
+        bell.strike(4.5);
+      }
+    }
+  }
+
+  render(ctx) {
+    const x = this.floe.x;
+    const y = this.floe.y - this.floe.height * 0.35;
+    const halfW = this.width * 0.5;
+    const h = this.height;
+
+    // Mechanical supports (posts, crossbeam, diagonal braces)
+    ctx.strokeStyle = "#64748b";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    // Left & right vertical posts
+    ctx.moveTo(x - halfW, y);
+    ctx.lineTo(x - halfW * 0.82, y - h);
+    ctx.moveTo(x + halfW, y);
+    ctx.lineTo(x + halfW * 0.82, y - h);
+    // Top crossbeam
+    ctx.moveTo(x - halfW * 0.92, y - h + 10);
+    ctx.lineTo(x + halfW * 0.92, y - h + 10);
+    ctx.stroke();
+
+    // Diagonal bracing
+    ctx.strokeStyle = "#475569";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(x - halfW, y);
+    ctx.lineTo(x - halfW * 0.45, y - h + 10);
+    ctx.moveTo(x + halfW, y);
+    ctx.lineTo(x + halfW * 0.45, y - h + 10);
+    ctx.stroke();
+
+    for (const bell of this.bells) {
+      bell.render(ctx);
+    }
+  }
+}
+
+class CarillonManager {
+  constructor(floes) {
+    const noteSets = [
+      ["C4", "E4", "G4"],
+      ["D4", "F#4", "A4"],
+      ["E4", "G#4", "B4"]
+    ];
+
+    // Mount rigs on the 3 largest/foreground floes
+    const sorted = [...floes].sort((a, b) => b.width - a.width).slice(0, 3);
+    this.rigs = sorted.map((floe, idx) => new CarillonRig(floe, noteSets[idx % noteSets.length]));
+  }
+
+  update(dt, input, player) {
+    for (const rig of this.rigs) {
+      rig.update(dt, input, player);
+    }
+  }
+
+  render(ctx) {
+    for (const rig of this.rigs) {
+      rig.render(ctx);
+    }
+  }
+}
