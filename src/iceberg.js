@@ -1,19 +1,31 @@
 class Iceberg {
-  constructor(x, y, width, height, direction = 1) {
+  constructor(x, y, width, height, direction = 1, pattern = "drift") {
     this.x = x;
     this.y = y;
+    this.originX = x;
     this.baseY = y;
     this.width = width;
     this.height = height;
     this.mass = (width * height) / 60;
-    this.vx = direction * (16 + Math.random() * 14);
+    this.baseSpeed = 16 + Math.random() * 14;
+    this.direction = direction;
+    this.pattern = pattern; // "drift" | "patrol" | "surge"
+    this.vx = direction * this.baseSpeed;
     this.vy = 0;
     this.restitution = 0.35;
     this.bobPhase = Math.random() * Math.PI * 2;
     this.tilt = 0;
+    this.age = 0;
   }
 
   update(dt, time) {
+    this.age += dt;
+    if (this.pattern === "patrol") {
+      this.vx = Math.cos(this.age * 0.9) * this.baseSpeed * 1.4;
+    } else if (this.pattern === "surge") {
+      const burst = Math.max(0.25, Math.sin(this.age * 1.8));
+      this.vx = this.direction * this.baseSpeed * 1.6 * burst;
+    }
     this.x += this.vx * dt;
     this.y = this.baseY + Math.sin(time * 1.1 + this.bobPhase) * 3.5;
     this.tilt = Math.sin(time * 0.9 + this.bobPhase) * 0.04;
@@ -70,12 +82,16 @@ class IcebergManager {
   }
 
   _spawnIceberg() {
+    const patterns = ["drift", "patrol", "surge"];
+    const pattern = patterns[Math.floor(Math.random() * patterns.length)];
     const fromLeft = Math.random() > 0.5;
     const w = 64 + Math.random() * 44;
     const h = 44 + Math.random() * 28;
-    const x = fromLeft ? -w * 0.6 : this.width + w * 0.6;
+    const x = pattern === "patrol"
+      ? this.width * (0.45 + Math.random() * 0.35)
+      : (fromLeft ? -w * 0.6 : this.width + w * 0.6);
     const y = this.waterLine + 24 + Math.random() * (this.height - this.waterLine - 60);
-    this.icebergs.push(new Iceberg(x, y, w, h, fromLeft ? 1 : -1));
+    this.icebergs.push(new Iceberg(x, y, w, h, fromLeft ? 1 : -1, pattern));
   }
 
   update(dt, time, player, floes) {
