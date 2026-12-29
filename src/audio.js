@@ -59,4 +59,28 @@ class CarillonAudio {
       osc.stop(now + p.decay + 0.05);
     }
   }
+
+  playChord(frequencies) {
+    this._ensureContext();
+    if (!this.ctx) return;
+
+    const now = this.ctx.currentTime;
+    frequencies.forEach((freq, idx) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      const start = now + idx * 0.06;
+
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, start);
+
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.exponentialRampToValueAtTime(0.14, start + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 1.8);
+
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(start);
+      osc.stop(start + 1.85);
+    });
+  }
 }

@@ -26,6 +26,11 @@ class Bell {
     return Math.abs(this.tuningOffset) <= 4;
   }
 
+  getFrequency(audio) {
+    const base = (audio && audio.noteFrequencies[this.note]) || 329.63;
+    return base * Math.pow(2, this.tuningOffset / 1200);
+  }
+
   strike(impactForce = 4.5, direction = 1, audio = null) {
     this.angularVelocity += direction * impactForce;
     this.ringTimer = 1.0;
@@ -129,7 +134,7 @@ class CarillonRig {
     }
   }
 
-  update(dt, input, player, selectedBell = null, audio = null) {
+  update(dt, input, player, selectedBell = null, audio = null, onStrike = null) {
     const rigX = this.floe.x;
     const rigY = this.floe.y - this.floe.height * 0.35;
 
@@ -166,6 +171,7 @@ class CarillonRig {
 
       if (impactForce > 0) {
         bell.strike(impactForce, strikeDir, audio);
+        if (onStrike) onStrike(bell);
         // Apply recoil force to host glacier floe
         this.floe.vy += (impactForce * 18) / this.floe.mass;
         this.floe.vx += (strikeDir * impactForce * 14) / this.floe.mass;
@@ -222,9 +228,9 @@ class CarillonManager {
     this.rigs = sorted.map((floe, idx) => new CarillonRig(floe, noteSets[idx % noteSets.length]));
   }
 
-  update(dt, input, player, selectedBell = null, audio = null) {
+  update(dt, input, player, selectedBell = null, audio = null, onStrike = null) {
     for (const rig of this.rigs) {
-      rig.update(dt, input, player, selectedBell, audio);
+      rig.update(dt, input, player, selectedBell, audio, onStrike);
     }
   }
 
